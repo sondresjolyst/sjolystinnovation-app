@@ -55,6 +55,10 @@ The four Brevo variables are read inside the request handler. `SITE_ENV` and `NE
 | Treeclicker privacy policy and terms | Fetched from the game API at `/api/content/legal/{privacy,terms}?locale=en`, cached for an hour, never copied here. Address in `NEXT_PUBLIC_API_URL` |
 | Treeclicker delete account page | `src/app/treeclicker/delete-account`. The browser signs in and deletes against the game API in `NEXT_PUBLIC_API_URL` |
 
+## Before the Treeclicker pages work in production
+
+Add `NEXT_PUBLIC_API_URL` to the build arguments of the Docker workflow for each environment, since it is read at build time. The game API must allow this site's origin in CORS and expose the `Retry-After` header. The text about resetting the password in the game is true once the game has its account screens. Until then, change it or keep the pages hidden by leaving the setting empty.
+
 ## Deployment
 
 Image [`sondresjo/sjolystinnovation-app`](https://hub.docker.com/r/sondresjo/sjolystinnovation-app)
