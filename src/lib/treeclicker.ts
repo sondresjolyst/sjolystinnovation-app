@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { COMPANY } from '@/lib/company';
+import { COMPANY } from './company';
 
 export type LegalDocKey = 'privacy' | 'terms';
 
