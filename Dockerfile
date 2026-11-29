@@ -5,6 +5,11 @@ FROM node:26.13.1-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8e
 ARG SITE_ENV=dev
 ENV SITE_ENV=${SITE_ENV}
 
+# The game API's address. Next bakes it into the browser code and the delete account page's
+# Content-Security-Policy at build time. Empty leaves the Treeclicker pages unavailable.
+ARG NEXT_PUBLIC_API_URL=
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+
 WORKDIR /app
 
 COPY package.json package-lock.json ./

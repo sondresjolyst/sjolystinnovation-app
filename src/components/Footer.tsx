@@ -2,15 +2,24 @@ import Image from 'next/image';
 import { brregUrl, formatOrgNumber } from '@sjolystinnovation/app-kit/company';
 import { COMPANY } from '@/lib/company';
 import { NAV_LINKS } from '@/lib/navigation';
+import { LEGAL_DOCS, TREECLICKER_PATHS, treeclickerEnabled } from '@/lib/treeclicker';
 
 const HEADING_CLASS = 'text-sm font-semibold text-background';
 const LINK_CLASS = 'transition-colors hover:text-background';
 
 export default function Footer() {
+    const treeclicker = treeclickerEnabled();
+
     return (
         <footer className="bg-foreground text-background/70">
             <div className="mx-auto max-w-5xl px-5 py-16">
-                <div className="grid gap-10 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-8">
+                <div
+                    className={`grid gap-10 sm:gap-8 ${
+                        treeclicker
+                            ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]'
+                            : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]'
+                    }`}
+                >
                     <div>
                         <a href="#innhold" className="inline-flex items-center gap-3 font-semibold text-background">
                             {/* Same ink logo as the header, inverted to white for the dark band. */}
@@ -55,6 +64,29 @@ export default function Footer() {
                             {COMPANY.address && <li>{COMPANY.address}</li>}
                         </ul>
                     </div>
+
+                    {treeclicker && (
+                        <nav aria-label="Treeclicker" lang="en">
+                            <p className={HEADING_CLASS}>Treeclicker</p>
+                            <ul role="list" className="mt-4 grid gap-2.5 text-sm">
+                                <li>
+                                    <a href={TREECLICKER_PATHS.privacy} className={LINK_CLASS}>
+                                        {LEGAL_DOCS.privacy.linkLabel}
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href={TREECLICKER_PATHS.terms} className={LINK_CLASS}>
+                                        {LEGAL_DOCS.terms.linkLabel}
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href={TREECLICKER_PATHS.deleteAccount} className={LINK_CLASS}>
+                                        Delete account
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
+                    )}
                 </div>
 
                 <div className="mt-12 flex flex-col gap-2 border-t border-background/10 pt-6 text-xs text-background/50 sm:flex-row sm:items-center sm:justify-between">
