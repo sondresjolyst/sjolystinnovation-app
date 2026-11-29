@@ -3,18 +3,12 @@ import Link from 'next/link';
 import DeleteAccountForm from '@/components/treeclicker/DeleteAccountForm';
 import Shell from '@/components/treeclicker/Shell';
 import { COMPANY } from '@/lib/company';
-import { apiBaseUrl, TREECLICKER_PATHS, treeclickerEnabled } from '@/lib/treeclicker';
+import { apiBaseUrl, TREECLICKER_PATHS, treeclickerMetadata } from '@/lib/treeclicker';
 
 const TITLE = 'Delete your Treeclicker account';
 const DESCRIPTION = 'Sign in and delete your Treeclicker account and cloud save, without the game installed.';
 
-export const metadata: Metadata = {
-    title: TITLE,
-    description: DESCRIPTION,
-    alternates: { canonical: TREECLICKER_PATHS.deleteAccount },
-    openGraph: { title: TITLE, description: DESCRIPTION, url: TREECLICKER_PATHS.deleteAccount, locale: 'en_US' },
-    ...(treeclickerEnabled() ? {} : { robots: { index: false, follow: false } }),
-};
+export const metadata: Metadata = treeclickerMetadata({ title: TITLE, description: DESCRIPTION, path: TREECLICKER_PATHS.deleteAccount });
 
 export default function DeleteAccountPage() {
     return (

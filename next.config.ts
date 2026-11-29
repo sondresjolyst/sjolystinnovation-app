@@ -1,8 +1,8 @@
 import { defineAppConfig } from '@sjolystinnovation/app-kit/next-config';
-import { TREECLICKER_PATHS } from './src/lib/treeclicker';
+import { apiBaseUrl, TREECLICKER_PATHS } from './src/lib/treeclicker';
 
 const dev = process.env.NODE_ENV !== 'production';
-const treeclickerApi = process.env.NEXT_PUBLIC_API_URL;
+const treeclickerApi = apiBaseUrl();
 
 /**
  * Only the delete account page talks to the game API from the browser, so only that page gets its

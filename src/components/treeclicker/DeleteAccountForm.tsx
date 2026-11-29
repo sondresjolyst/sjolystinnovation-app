@@ -43,7 +43,7 @@ function Result({ outcome }: { outcome: Outcome }) {
                 </>
             );
         case 'locked':
-            return <>This account is locked after too many wrong passwords. Try again in 30 minutes.</>;
+            return <>This account is locked after too many wrong passwords. Try again within 30 minutes.</>;
         case 'offline':
             return outcome.afterLogin ? (
                 <>
@@ -79,6 +79,7 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
     const [busy, setBusy] = useState(false);
     const [outcome, setOutcome] = useState<Outcome | null>(null);
     const resultRef = useRef<HTMLDivElement>(null);
+    const sending = useRef(false);
 
     // The button stays off until the page is hydrated, so the form can never be sent as a plain page request.
     const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
@@ -100,11 +101,13 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
 
     async function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!canSubmit) return;
+        if (!canSubmit || sending.current) return;
+        sending.current = true;
 
         setBusy(true);
         setOutcome(null);
         const result = await deleteAccount(apiUrl, email.trim(), password);
+        sending.current = false;
         if (result.kind === 'deleted') {
             setPassword('');
             setEmail('');
@@ -121,7 +124,6 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
             <label className="grid gap-2 text-sm">
                 <span className="font-medium">Email</span>
                 <input
-                    name="email"
                     type="email"
                     required
                     maxLength={200}
@@ -136,7 +138,6 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
             <label className="grid gap-2 text-sm">
                 <span className="font-medium">Password</span>
                 <input
-                    name="password"
                     type="password"
                     required
                     maxLength={128}
@@ -165,11 +166,11 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
                     disabled={!canSubmit}
                     aria-busy={busy}
                     aria-describedby="delete-reason"
-                    className="shrink-0 justify-self-start rounded-xl bg-foreground px-5 py-3 text-sm font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-50"
+                    className="shrink-0 justify-self-start rounded-xl bg-red-700 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:bg-surface disabled:text-muted disabled:ring-1 disabled:ring-line disabled:ring-inset"
                 >
                     Delete my account
                 </button>
-                <p id="delete-reason" className="min-h-10 text-sm text-muted sm:py-3">
+                <p id="delete-reason" aria-live="polite" className="min-h-10 text-sm text-muted sm:py-3">
                     {reason}
                 </p>
             </div>

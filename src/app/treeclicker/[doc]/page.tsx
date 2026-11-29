@@ -4,7 +4,7 @@ import LegalDocumentView from '@/components/treeclicker/LegalDocumentView';
 import Shell from '@/components/treeclicker/Shell';
 import Unavailable from '@/components/treeclicker/Unavailable';
 import { getLegalDocument } from '@/lib/legalDocument';
-import { isLegalDoc, LEGAL_DOCS, treeclickerEnabled } from '@/lib/treeclicker';
+import { isLegalDoc, LEGAL_DOCS, treeclickerEnabled, treeclickerMetadata } from '@/lib/treeclicker';
 
 type Props = { params: Promise<{ doc: string }> };
 
@@ -19,15 +19,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { doc } = await params;
     if (!isLegalDoc(doc)) return {};
-    const { title, description, path } = LEGAL_DOCS[doc];
-
-    return {
-        title,
-        description,
-        alternates: { canonical: path },
-        openGraph: { title, description, url: path, locale: 'en_US' },
-        ...(treeclickerEnabled() ? {} : { robots: { index: false, follow: false } }),
-    };
+    return treeclickerMetadata(LEGAL_DOCS[doc]);
 }
 
 export default async function LegalDocumentPage({ params }: Props) {

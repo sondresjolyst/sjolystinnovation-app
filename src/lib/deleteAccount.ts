@@ -8,9 +8,10 @@ export type Outcome =
     | { kind: 'failed'; afterLogin: boolean };
 
 const REQUEST_TIMEOUT_MS = 30_000;
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAME_IDENTIFIER = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier';
 
-/** The user id is in the `sub` claim of the access token. The token is only read, never checked here. */
+/** The user id is in the `sub` claim of the access token and must be a GUID. The token is only read, never checked here. */
 export function userIdFromToken(token: string): string | null {
     try {
         const payload = token.split('.')[1];
@@ -18,7 +19,7 @@ export function userIdFromToken(token: string): string | null {
         const base64 = payload.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(payload.length / 4) * 4, '=');
         const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(base64), c => c.charCodeAt(0)))) as Record<string, unknown>;
         const id = claims.sub ?? claims[NAME_IDENTIFIER];
-        return typeof id === 'string' && id !== '' ? id : null;
+        return typeof id === 'string' && GUID.test(id) ? id : null;
     } catch {
         return null;
     }

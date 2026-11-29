@@ -186,7 +186,7 @@ describe('DeleteAccountForm results', () => {
 
     it('says the account is locked', async () => {
         await submit([json({ message: 'locked', code: 'lockedOut' }, 401)]);
-        expect(await screen.findByRole('alert')).toHaveTextContent('This account is locked');
+        expect(await screen.findByRole('alert')).toHaveTextContent('Try again within 30 minutes');
     });
 
     it('says there is no connection when sign-in cannot reach the API', async () => {
