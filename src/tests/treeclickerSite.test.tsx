@@ -58,7 +58,7 @@ describe('delete account page', () => {
         expect(screen.getByText(/This deletes your account and your cloud save at once/)).toBeInTheDocument();
         expect(screen.getByText(/The game save on your phone stays on your phone/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', '/treeclicker/privacy');
-        expect(screen.getByText(/forgot your password/i)).toHaveTextContent('select "Sign in", then "Forgot password"');
+        expect(screen.getByText(/forgot your password/i)).toHaveTextContent('select the profile picture at the top, then "Sign in", then "Forgot password"');
     });
 
     it('has English metadata and a canonical address', () => {

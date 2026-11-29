@@ -65,7 +65,7 @@ describe('userIdFromToken', () => {
         await user.type(screen.getByLabelText('Email address'), 'a@example.test');
         await user.type(screen.getByLabelText('Password'), 'Secret123');
         await user.click(screen.getByRole('checkbox'));
-        await user.click(screen.getByRole('button', { name: 'Delete my account' }));
+        await user.click(screen.getByRole('button', { name: 'Delete account' }));
 
         expect(await screen.findByRole('alert')).toHaveTextContent('your account was not deleted');
         expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -75,7 +75,7 @@ describe('userIdFromToken', () => {
 describe('DeleteAccountForm markup', () => {
     it('renders the button disabled on the server', () => {
         const html = renderToString(<DeleteAccountForm apiUrl={API} />);
-        expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Delete my account<\/button>/);
+        expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Delete account<\/button>/);
     });
 
     it('has no name on the email and password fields and keeps autocomplete', () => {
@@ -96,7 +96,7 @@ describe('DeleteAccountForm markup', () => {
         await user.type(screen.getByLabelText('Email address'), 'a@example.test');
         await user.type(screen.getByLabelText('Password'), 'Secret123');
         await user.click(screen.getByRole('checkbox'));
-        const button = screen.getByRole('button', { name: 'Delete my account' });
+        const button = screen.getByRole('button', { name: 'Delete account' });
         await user.dblClick(button);
 
         expect(fetchMock).toHaveBeenCalledTimes(1);

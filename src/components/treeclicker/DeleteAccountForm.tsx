@@ -33,7 +33,7 @@ function Result({ outcome }: { outcome: Outcome }) {
                 </>
             );
         case 'wrong-credentials':
-            return <>The email or the password is wrong. Check both and try again.</>;
+            return <>The email address or the password is wrong. Check both and try again.</>;
         case 'too-many':
             return (
                 <>
@@ -50,7 +50,7 @@ function Result({ outcome }: { outcome: Outcome }) {
         case 'offline':
             return outcome.afterLogin ? (
                 <>
-                    We do not know if your account was deleted. Try again. If it says the email or the password is wrong, the account is
+                    We do not know if your account was deleted. Try again. If it says the email address or the password is wrong, the account is
                     gone.
                 </>
             ) : (
@@ -176,7 +176,7 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
                     aria-describedby="delete-reason"
                     className="shrink-0 justify-self-start rounded-xl bg-red-700 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:bg-surface disabled:text-muted disabled:ring-1 disabled:ring-line disabled:ring-inset"
                 >
-                    Delete my account
+                    Delete account
                 </button>
                 <p id="delete-reason" aria-live="polite" className="min-h-10 text-sm text-muted sm:py-3">
                     {reason}
@@ -195,7 +195,7 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
             </div>
 
             <p className="text-sm text-muted">
-                Forgot your password? In the game, select &quot;Sign in&quot;, then &quot;Forgot password&quot;. Or write to <Mail /> from the email address the account uses.
+                Forgot your password? In the game, select the profile picture at the top, then &quot;Sign in&quot;, then &quot;Forgot password&quot;. Or write to <Mail /> from the email address the account uses.
             </p>
         </form>
     );

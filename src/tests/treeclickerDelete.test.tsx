@@ -30,7 +30,7 @@ function mockApi(...answers: Array<Response | Error>) {
     return fetchMock;
 }
 
-const button = () => screen.getByRole('button', { name: 'Delete my account' });
+const button = () => screen.getByRole('button', { name: 'Delete account' });
 
 async function fill(user: ReturnType<typeof userEvent.setup>, { tick = true } = {}) {
     await user.type(screen.getByLabelText('Email address'), 'player@example.test');
@@ -156,7 +156,7 @@ describe('DeleteAccountForm results', () => {
         const fetchMock = await submit([json({ message: 'Invalid email or password.', code: 'invalidCredentials' }, 401)]);
 
         const alert = await screen.findByRole('alert');
-        expect(alert).toHaveTextContent('The email or the password is wrong.');
+        expect(alert).toHaveTextContent('The email address or the password is wrong.');
         expect(alert).not.toHaveTextContent('Invalid email or password.');
         expect(alert).toHaveFocus();
         expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -246,7 +246,7 @@ describe('DeleteAccountForm results', () => {
     it('does not claim the account is kept when the delete answer was lost', async () => {
         await submit([loginOk(), new TypeError('Failed to fetch')]);
         expect(await screen.findByRole('alert')).toHaveTextContent(
-            'We do not know if your account was deleted. Try again. If it says the email or the password is wrong, the account is gone.',
+            'We do not know if your account was deleted. Try again. If it says the email address or the password is wrong, the account is gone.',
         );
     });
 
