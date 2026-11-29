@@ -58,7 +58,7 @@ jobs:
     secrets:
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
     with:
-      build_args: '{"SITE_ENV":"${{ inputs.environment }}"}'
+      build_args: '{"SITE_ENV":"${{ inputs.environment }}","NEXT_PUBLIC_API_URL":"${{ inputs.environment == ''dev'' && vars.TREECLICKER_API_URL_DEV || inputs.environment == ''prod'' && vars.TREECLICKER_API_URL_PROD || '''' }}"}'
       environment: ${{ inputs.environment }}
       registry: registry.hub.docker.com
       username: sondresjo

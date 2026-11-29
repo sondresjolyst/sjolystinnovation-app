@@ -57,7 +57,7 @@ The four Brevo variables are read inside the request handler. `SITE_ENV` and `NE
 
 ## Before the Treeclicker pages work in production
 
-Add `NEXT_PUBLIC_API_URL` to the build arguments of the Docker workflow for each environment, since it is read at build time. The game API must allow this site's origin in CORS and expose the `Retry-After` header. The text about resetting the password in the game is true once the game has its account screens. Until then, change it or keep the pages hidden by leaving the setting empty.
+The image build passes `NEXT_PUBLIC_API_URL` from the repository variables `TREECLICKER_API_URL_DEV` and `TREECLICKER_API_URL_PROD`, chosen by the environment being built. Set both to the API addresses once the API is live, and the pages switch on with the next build. The API must allow this site's origin in CORS and expose the `Retry-After` header. The text about resetting the password in the game is true once the game has its account screens. Until then, change it or keep the pages hidden by leaving the setting empty.
 
 ## Deployment
 
