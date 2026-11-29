@@ -1,7 +1,5 @@
 import type { ComponentPropsWithoutRef, ElementType } from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
-import rehypeSanitize from 'rehype-sanitize';
-import remarkGfm from 'remark-gfm';
+import { Markdown } from '@sjolystinnovation/app-kit/markdown';
 import type { LegalPage } from '@sjolystinnovation/app-kit/legal';
 
 function styled<T extends keyof React.JSX.IntrinsicElements>(tag: T, className: string) {
@@ -12,25 +10,8 @@ function styled<T extends keyof React.JSX.IntrinsicElements>(tag: T, className: 
 
 const WRAP = 'wrap-anywhere';
 
-type Node = { type: string; value?: string; children?: Node[] };
-
-/** Turns raw HTML in the text into plain text, so it shows as written and is never parsed. */
-function htmlAsText() {
-    const convert = (parent: Node) => {
-        parent.children = parent.children?.map((child): Node => {
-            if (child.type === 'html') {
-                const text: Node = { type: 'text', value: child.value ?? '' };
-                return parent.type === 'root' ? { type: 'paragraph', children: [text] } : text;
-            }
-            convert(child);
-            return child;
-        });
-    };
-    return (tree: Node) => convert(tree);
-}
-
 /** Level 1 becomes level 2 here, since the page has its own heading. */
-const components: Components = {
+const components = {
     h1: styled('h2', `mt-10 text-2xl font-semibold tracking-tight ${WRAP}`),
     h2: styled('h2', `mt-10 text-2xl font-semibold tracking-tight ${WRAP}`),
     h3: styled('h3', `mt-8 text-lg font-semibold ${WRAP}`),
@@ -71,9 +52,7 @@ export default function LegalDocumentView({ page }: { page: LegalPage }) {
                 </p>
             )}
             <div className="mt-8">
-                <ReactMarkdown remarkPlugins={[remarkGfm, htmlAsText]} rehypePlugins={[rehypeSanitize]} components={components}>
-                    {page.bodyMarkdown}
-                </ReactMarkdown>
+                <Markdown components={components}>{page.bodyMarkdown}</Markdown>
             </div>
         </article>
     );

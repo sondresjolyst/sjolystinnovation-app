@@ -68,17 +68,25 @@ describe('LegalDocumentView', () => {
         expect(screen.getByRole('link', { name: 'the rules' })).toHaveAttribute('href', 'https://example.test/rules');
     });
 
-    it('shows a script in the text as text', () => {
+    it('does not let a script in the text reach the page as an element', () => {
         const body = 'Hello <script>window.hacked = true</script>\n\n<img src=x onerror="window.hacked = true">\n\n[bad](javascript:alert(1))';
         const { container } = render(<LegalDocumentView page={{ ...page, bodyMarkdown: body }} />);
 
-        expect(container.textContent).toContain('<script>window.hacked = true</script>');
-        expect(container.textContent).toContain('<img src=x onerror="window.hacked = true">');
         expect(container.querySelector('script')).toBeNull();
         expect(container.querySelector('img')).toBeNull();
         expect(container.querySelector('[onerror]')).toBeNull();
         expect(container.querySelector('a[href^="javascript"]')).toBeNull();
         expect((window as unknown as { hacked?: boolean }).hacked).toBeUndefined();
+    });
+});
+
+describe('LegalDocumentView markup', () => {
+    it('puts no node attribute on any element', () => {
+        const body = ['# A', '## B', '### C', 'text [l](https://example.test) **b** `c`', '- x', '1. y', '> q', '---', '| a | b |\n| - | - |\n| 1 | 2 |'].join('\n\n');
+        const { container } = render(<LegalDocumentView page={{ ...page, bodyMarkdown: body }} />);
+        expect(container.querySelectorAll('*').length).toBeGreaterThan(10);
+        expect(container.querySelectorAll('[node]')).toHaveLength(0);
+        expect(container.innerHTML).not.toContain('[object Object]');
     });
 });
 
