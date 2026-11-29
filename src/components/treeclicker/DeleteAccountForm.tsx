@@ -29,12 +29,11 @@ function Result({ outcome }: { outcome: Outcome }) {
         case 'deleted':
             return (
                 <>
-                    <strong className="font-semibold">Account deleted.</strong> Your account is deleted and your cloud save is gone. A save
-                    on your phone stays on your phone.
+                    Your account and your cloud save are deleted. The game save on your phone stays.
                 </>
             );
         case 'wrong-credentials':
-            return <>The email or password is wrong. Check both and try again.</>;
+            return <>The email or the password is wrong. Check both and try again.</>;
         case 'too-many':
             return (
                 <>
@@ -43,15 +42,19 @@ function Result({ outcome }: { outcome: Outcome }) {
                 </>
             );
         case 'locked':
-            return <>This account is locked after too many wrong passwords. Try again within 30 minutes.</>;
+            return outcome.waitSeconds === null ? (
+                <>Too many wrong passwords. The account is locked for up to 30 minutes. Try again after that.</>
+            ) : (
+                <>Too many wrong passwords. The account is locked. {waitText(outcome.waitSeconds)}</>
+            );
         case 'offline':
             return outcome.afterLogin ? (
                 <>
-                    Could not reach the server, so your account may or may not be deleted. Try again. If the account is gone, signing in
-                    fails with a wrong email or password message.
+                    We do not know if your account was deleted. Try again. If it says the email or the password is wrong, the account is
+                    gone.
                 </>
             ) : (
-                <>Could not reach the server. Your account was not deleted. Check your connection and try again.</>
+                <>We could not reach the server. Your account was not deleted. Check your connection and try again.</>
             );
         case 'blocked':
             return (
@@ -93,8 +96,13 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
         if (outcome) resultRef.current?.focus();
     }, [outcome]);
 
-    let reason = 'Enter your email and password and tick the box to continue.';
-    if (!available) reason = 'Deleting is not available right now.';
+    let reason: React.ReactNode = 'Enter your email address and password and tick the box to continue.';
+    if (!available)
+        reason = (
+            <>
+                Deleting is not available right now. Write to <Mail /> to delete your account.
+            </>
+        );
     else if (busy) reason = 'Deleting your account…';
     else if (done) reason = 'Your account is deleted.';
     else if (canSubmit) reason = 'This cannot be undone.';
@@ -122,7 +130,7 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
     return (
         <form onSubmit={submit} className="mt-8 grid max-w-xl gap-5">
             <label className="grid gap-2 text-sm">
-                <span className="font-medium">Email</span>
+                <span className="font-medium">Email address</span>
                 <input
                     type="email"
                     required
@@ -187,7 +195,7 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
             </div>
 
             <p className="text-sm text-muted">
-                Forgot your password? You can reset it in the game. Or write to <Mail /> from the address the account uses.
+                Forgot your password? In the game, select &quot;Sign in&quot;, then &quot;Forgot password&quot;. Or write to <Mail /> from the email address the account uses.
             </p>
         </form>
     );

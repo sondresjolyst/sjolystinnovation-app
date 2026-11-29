@@ -33,7 +33,7 @@ function mockApi(...answers: Array<Response | Error>) {
 const button = () => screen.getByRole('button', { name: 'Delete my account' });
 
 async function fill(user: ReturnType<typeof userEvent.setup>, { tick = true } = {}) {
-    await user.type(screen.getByLabelText('Email'), 'player@example.test');
+    await user.type(screen.getByLabelText('Email address'), 'player@example.test');
     await user.type(screen.getByLabelText('Password'), 'Secret123');
     if (tick) await user.click(screen.getByRole('checkbox', { name: 'I understand that this cannot be undone' }));
 }
@@ -57,8 +57,8 @@ describe('DeleteAccountForm fields', () => {
     it('ties labels to fields and asks a password manager for the right values', () => {
         render(<DeleteAccountForm apiUrl={API} />);
 
-        expect(screen.getByLabelText('Email')).toHaveAttribute('autocomplete', 'username');
-        expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email');
+        expect(screen.getByLabelText('Email address')).toHaveAttribute('autocomplete', 'username');
+        expect(screen.getByLabelText('Email address')).toHaveAttribute('type', 'email');
         expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password');
         expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
     });
@@ -69,11 +69,11 @@ describe('DeleteAccountForm fields', () => {
         const box = screen.getByRole('checkbox', { name: 'I understand that this cannot be undone' });
 
         await waitFor(() => expect(button()).toBeDisabled());
-        expect(button()).toHaveAccessibleDescription(/Enter your email and password and tick the box/);
+        expect(button()).toHaveAccessibleDescription(/Enter your email address and password and tick the box/);
 
         await user.click(box);
         expect(button()).toBeDisabled();
-        await user.type(screen.getByLabelText('Email'), 'player@example.test');
+        await user.type(screen.getByLabelText('Email address'), 'player@example.test');
         expect(button()).toBeDisabled();
         await user.type(screen.getByLabelText('Password'), 'Secret123');
         expect(button()).toBeEnabled();
@@ -86,11 +86,11 @@ describe('DeleteAccountForm fields', () => {
     it('is disabled with a reason when the API address is not set', () => {
         render(<DeleteAccountForm apiUrl="" />);
 
-        expect(screen.getByLabelText('Email')).toBeDisabled();
+        expect(screen.getByLabelText('Email address')).toBeDisabled();
         expect(screen.getByLabelText('Password')).toBeDisabled();
         expect(screen.getByRole('checkbox')).toBeDisabled();
         expect(button()).toBeDisabled();
-        expect(button()).toHaveAccessibleDescription(/not available right now/i);
+        expect(button()).toHaveAccessibleDescription(/Deleting is not available right now. Write to .* to delete your account./);
     });
 });
 
@@ -98,7 +98,7 @@ describe('DeleteAccountForm calls', () => {
     it('signs in, then deletes with the token, and shows that the account is gone', async () => {
         const fetchMock = await submit([loginOk(), deleted()]);
 
-        expect(await screen.findByRole('status')).toHaveTextContent(/Your account is deleted/);
+        expect(await screen.findByRole('status')).toHaveTextContent('Your account and your cloud save are deleted. The game save on your phone stays.');
         expect(fetchMock).toHaveBeenCalledTimes(2);
 
         const [loginUrl, loginInit] = fetchMock.mock.calls[0]!;
@@ -156,7 +156,7 @@ describe('DeleteAccountForm results', () => {
         const fetchMock = await submit([json({ message: 'Invalid email or password.', code: 'invalidCredentials' }, 401)]);
 
         const alert = await screen.findByRole('alert');
-        expect(alert).toHaveTextContent('The email or password is wrong.');
+        expect(alert).toHaveTextContent('The email or the password is wrong.');
         expect(alert).not.toHaveTextContent('Invalid email or password.');
         expect(alert).toHaveFocus();
         expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -184,15 +184,22 @@ describe('DeleteAccountForm results', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('Wait a while and try again.');
     });
 
-    it('says the account is locked', async () => {
+    it('says the account is locked for up to 30 minutes', async () => {
         await submit([json({ message: 'locked', code: 'lockedOut' }, 401)]);
-        expect(await screen.findByRole('alert')).toHaveTextContent('Try again within 30 minutes');
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Too many wrong passwords. The account is locked for up to 30 minutes. Try again after that.',
+        );
+    });
+
+    it('uses the wait from Retry-After for a locked account when there is one', async () => {
+        await submit([json({ code: 'lockedOut' }, 401, { 'Retry-After': '1200' })]);
+        expect(await screen.findByRole('alert')).toHaveTextContent('Too many wrong passwords. The account is locked. Wait 20 minutes and try again.');
     });
 
     it('says there is no connection when sign-in cannot reach the API', async () => {
         await submit([new TypeError('Failed to fetch')]);
         const alert = await screen.findByRole('alert');
-        expect(alert).toHaveTextContent('Could not reach the server');
+        expect(alert).toHaveTextContent('We could not reach the server');
         expect(alert).toHaveTextContent('Your account was not deleted');
     });
 
@@ -226,7 +233,7 @@ describe('DeleteAccountForm results', () => {
 
         await userEvent.setup().click(button());
 
-        expect(await screen.findByRole('status')).toHaveTextContent(/Your account is deleted/);
+        expect(await screen.findByRole('status')).toHaveTextContent('Your account and your cloud save are deleted. The game save on your phone stays.');
     });
 
     it('sends the player to the contact email when the account cannot be deleted here', async () => {
@@ -238,7 +245,9 @@ describe('DeleteAccountForm results', () => {
 
     it('does not claim the account is kept when the delete answer was lost', async () => {
         await submit([loginOk(), new TypeError('Failed to fetch')]);
-        expect(await screen.findByRole('alert')).toHaveTextContent('may or may not be deleted');
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'We do not know if your account was deleted. Try again. If it says the email or the password is wrong, the account is gone.',
+        );
     });
 
     it('shows the wait when the delete call is rate limited', async () => {

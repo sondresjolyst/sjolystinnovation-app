@@ -90,6 +90,16 @@ describe('LegalDocumentView markup', () => {
     });
 });
 
+describe('Unavailable for the delete page', () => {
+    it('says deleting is not available and gives the contact email', () => {
+        render(<Unavailable kind="delete" />);
+
+        expect(screen.getByText(/Deleting is not available right now/)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: COMPANY.email })).toHaveAttribute('href', `mailto:${COMPANY.email}`);
+        expect(screen.queryByText(/The text is not available/)).toBeNull();
+    });
+});
+
 describe('Unavailable', () => {
     it('says the text is not available and gives the contact email', () => {
         render(<Unavailable />);
@@ -113,7 +123,7 @@ describe('the legal page route', () => {
         expect(privacy.description).toMatch(/Treeclicker/);
         expect(privacy.alternates?.canonical).toBe('/treeclicker/privacy');
         const terms = await generateMetadata(params('terms'));
-        expect(terms.title).toBe('Terms of use for Treeclicker');
+        expect(terms.title).toBe('Terms for Treeclicker');
         expect(terms.alternates?.canonical).toBe('/treeclicker/terms');
     });
 

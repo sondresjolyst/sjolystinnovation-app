@@ -17,9 +17,9 @@ export const LEGAL_DOCS: Record<LegalDocKey, { title: string; linkLabel: string;
         path: TREECLICKER_PATHS.privacy,
     },
     terms: {
-        title: 'Terms of use for Treeclicker',
-        linkLabel: 'Terms of use',
-        description: 'The terms of use for the game Treeclicker, from Sjølyst Innovation AS.',
+        title: 'Terms for Treeclicker',
+        linkLabel: 'Terms',
+        description: 'The terms for the game Treeclicker, from Sjølyst Innovation AS.',
         path: TREECLICKER_PATHS.terms,
     },
 };

@@ -2,7 +2,7 @@ export type Outcome =
     | { kind: 'deleted' }
     | { kind: 'wrong-credentials' }
     | { kind: 'too-many'; waitSeconds: number | null; afterLogin: boolean }
-    | { kind: 'locked' }
+    | { kind: 'locked'; waitSeconds: number | null }
     | { kind: 'offline'; afterLogin: boolean }
     | { kind: 'blocked' }
     | { kind: 'failed'; afterLogin: boolean };
@@ -67,7 +67,7 @@ export async function deleteAccount(apiUrl: string, email: string, password: str
             if (login.status === 429) return { kind: 'too-many', waitSeconds: waitSeconds(login), afterLogin: false };
             const code = await codeOf(login);
             if (login.status === 401 && code === 'invalidCredentials') return { kind: 'wrong-credentials' };
-            if (login.status === 401 && code === 'lockedOut') return { kind: 'locked' };
+            if (login.status === 401 && code === 'lockedOut') return { kind: 'locked', waitSeconds: waitSeconds(login) };
             if (login.status === 400) return { kind: 'wrong-credentials' };
             return { kind: 'failed', afterLogin: false };
         }

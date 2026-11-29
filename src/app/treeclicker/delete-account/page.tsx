@@ -18,12 +18,12 @@ export default function DeleteAccountPage() {
                 <p className="mt-3 text-sm text-muted">Treeclicker is a game by {COMPANY.legalName}.</p>
 
                 <p className="mt-8 text-pretty">
-                    Your account and your cloud save are deleted at once. This cannot be undone. A save on your phone stays on your
+                    This deletes your account and your cloud save at once. You cannot undo it. The game save on your phone stays on your
                     phone. Read the{' '}
                     <Link href={TREECLICKER_PATHS.privacy} className="font-medium text-primary underline underline-offset-4">
                         privacy policy
                     </Link>{' '}
-                    for what is kept.
+                    for what we keep.
                 </p>
 
                 <DeleteAccountForm apiUrl={apiBaseUrl()} />

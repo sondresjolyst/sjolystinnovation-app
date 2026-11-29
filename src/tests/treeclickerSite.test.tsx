@@ -18,7 +18,7 @@ describe('footer links', () => {
 
         expect(screen.getByText('Treeclicker')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/treeclicker/privacy');
-        expect(screen.getByRole('link', { name: 'Terms of use' })).toHaveAttribute('href', '/treeclicker/terms');
+        expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/treeclicker/terms');
         expect(screen.getByRole('link', { name: 'Delete account' })).toHaveAttribute('href', '/treeclicker/delete-account');
     });
 
@@ -55,10 +55,10 @@ describe('delete account page', () => {
         expect(screen.getByRole('main')).toHaveAttribute('lang', 'en');
         expect(screen.getByRole('heading', { level: 1, name: 'Delete your Treeclicker account' })).toBeInTheDocument();
         expect(screen.getByText(`Treeclicker is a game by ${COMPANY.legalName}.`)).toBeInTheDocument();
-        expect(screen.getByText(/cloud save are deleted at once/)).toBeInTheDocument();
-        expect(screen.getByText(/stays on your phone/)).toBeInTheDocument();
+        expect(screen.getByText(/This deletes your account and your cloud save at once/)).toBeInTheDocument();
+        expect(screen.getByText(/The game save on your phone stays on your phone/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', '/treeclicker/privacy');
-        expect(screen.getByText(/forgot your password/i)).toHaveTextContent(COMPANY.email);
+        expect(screen.getByText(/forgot your password/i)).toHaveTextContent('select "Sign in", then "Forgot password"');
     });
 
     it('has English metadata and a canonical address', () => {

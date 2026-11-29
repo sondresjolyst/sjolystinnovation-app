@@ -62,7 +62,7 @@ describe('userIdFromToken', () => {
         );
         const user = userEvent.setup();
         render(<DeleteAccountForm apiUrl={API} />);
-        await user.type(screen.getByLabelText('Email'), 'a@example.test');
+        await user.type(screen.getByLabelText('Email address'), 'a@example.test');
         await user.type(screen.getByLabelText('Password'), 'Secret123');
         await user.click(screen.getByRole('checkbox'));
         await user.click(screen.getByRole('button', { name: 'Delete my account' }));
@@ -80,10 +80,10 @@ describe('DeleteAccountForm markup', () => {
 
     it('has no name on the email and password fields and keeps autocomplete', () => {
         render(<DeleteAccountForm apiUrl={API} />);
-        for (const label of ['Email', 'Password']) {
+        for (const label of ['Email address', 'Password']) {
             expect(screen.getByLabelText(label)).not.toHaveAttribute('name');
         }
-        expect(screen.getByLabelText('Email')).toHaveAttribute('autocomplete', 'username');
+        expect(screen.getByLabelText('Email address')).toHaveAttribute('autocomplete', 'username');
         expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password');
     });
 
@@ -93,7 +93,7 @@ describe('DeleteAccountForm markup', () => {
         const fetchMock = vi.spyOn(globalThis, 'fetch').mockReturnValue(pending);
         const user = userEvent.setup();
         render(<DeleteAccountForm apiUrl={API} />);
-        await user.type(screen.getByLabelText('Email'), 'a@example.test');
+        await user.type(screen.getByLabelText('Email address'), 'a@example.test');
         await user.type(screen.getByLabelText('Password'), 'Secret123');
         await user.click(screen.getByRole('checkbox'));
         const button = screen.getByRole('button', { name: 'Delete my account' });
