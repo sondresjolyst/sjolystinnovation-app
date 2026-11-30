@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.10](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.4.9...v1.4.10) (2026-11-30)
+
+
+### Dependencies
+
+* **docker:** update node from e6bedef to abe7e5a ([e3e2cc4](https://github.com/sondresjolyst/sjolystinnovation-app/commit/e3e2cc40682966db34a4fd323df432f68a50074e))
+
 ## [1.4.9](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.4.8...v1.4.9) (2026-11-22)
 
 
