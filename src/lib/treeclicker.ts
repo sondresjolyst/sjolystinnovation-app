@@ -9,6 +9,9 @@ export const TREECLICKER_PATHS = {
     deleteAccount: '/treeclicker/delete-account',
 } as const;
 
+/** Kept out of TREECLICKER_PATHS, which feeds the sitemap and the footer. */
+export const TREECLICKER_ADMIN_PATH = '/treeclicker/admin';
+
 export const LEGAL_DOCS: Record<LegalDocKey, { title: string; linkLabel: string; description: string; path: string }> = {
     privacy: {
         title: 'Privacy policy for Treeclicker',
@@ -30,7 +33,7 @@ export function isLegalDoc(value: string): value is LegalDocKey {
 
 /**
  * The game API's base URL without a trailing slash, or an empty string when the setting is empty
- * or not acceptable. Only https is accepted, plus http on localhost and 127.0.0.1 for local testing. The literal `process.env.NEXT_PUBLIC_API_URL` is what Next inlines at build time.
+ * or not acceptable. Only an origin is accepted, with no path, query or hash. Only https is accepted, plus http on localhost and 127.0.0.1 for local testing. The literal `process.env.NEXT_PUBLIC_API_URL` is what Next inlines at build time.
  */
 export function apiBaseUrl(): string {
     const value = process.env.NEXT_PUBLIC_API_URL;
@@ -38,6 +41,7 @@ export function apiBaseUrl(): string {
     try {
         const url = new URL(value);
         if (url.username || url.password || !url.hostname) return '';
+        if (url.pathname !== '/' || url.search || url.hash || /[?#]/.test(value)) return '';
         const local = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
         if (url.protocol !== 'https:' && !local) return '';
         return url.toString().replace(/\/$/, '');

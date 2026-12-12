@@ -1,6 +1,15 @@
 import { COMPANY } from '@/lib/company';
 
-export default function Unavailable({ title = 'Treeclicker', kind = 'text' }: { title?: string; kind?: 'text' | 'delete' }) {
+export default function Unavailable({ title = 'Treeclicker', kind = 'text' }: { title?: string; kind?: 'text' | 'delete' | 'admin' }) {
+    if (kind === 'admin') {
+        return (
+            <div className="max-w-2xl">
+                <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{title}</h1>
+                <p className="mt-6 text-muted text-pretty">The admin page is not available. This build has no API address.</p>
+            </div>
+        );
+    }
+
     return (
         <div className="max-w-2xl">
             <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{title}</h1>
