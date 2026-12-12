@@ -9,6 +9,9 @@ export const TREECLICKER_PATHS = {
     deleteAccount: '/treeclicker/delete-account',
 } as const;
 
+/** Kept out of TREECLICKER_PATHS, which feeds the sitemap and the footer. */
+export const TREECLICKER_ADMIN_PATH = '/treeclicker/admin';
+
 export const LEGAL_DOCS: Record<LegalDocKey, { title: string; linkLabel: string; description: string; path: string }> = {
     privacy: {
         title: 'Privacy policy for Treeclicker',

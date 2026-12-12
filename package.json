@@ -15,8 +15,10 @@
   "dependencies": {
     "@heroicons/react": "2.2.0",
     "@sjolystinnovation/app-kit": "1.8.0",
+    "axios": "1.21.1",
     "geist": "1.9.2",
     "next": "16.4.6",
+    "next-auth": "4.24.15",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",

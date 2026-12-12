@@ -144,25 +144,30 @@ describe('next.config headers', () => {
     const policyOf = (rule: { headers: Array<{ key: string; value: string }> }) =>
         rule.headers.find(h => h.key === 'Content-Security-Policy')?.value;
 
-    it('keeps the old policy on every route and adds the API origin last, for the delete page only', async () => {
+    const API_PATHS = ['/treeclicker/delete-account', '/treeclicker/admin'];
+
+    it('keeps the old policy on every route and adds the API origin last, one rule per API page', async () => {
         const all = await rules(API);
         const policies = all.filter(rule => policyOf(rule));
-        const last = policies[policies.length - 1]!;
+        const apiRules = policies.slice(-API_PATHS.length);
 
-        expect(all.at(-1)).toBe(last);
-        expect(last.source).toBe('/treeclicker/delete-account');
-        expect(policyOf(last)).toBe(OLD_POLICY.replace("connect-src 'self'", `connect-src 'self' ${API}`));
-        for (const rule of policies.slice(0, -1)) expect(policyOf(rule)).toBe(OLD_POLICY);
+        expect(all.slice(-API_PATHS.length)).toEqual(apiRules);
+        expect(apiRules.map(rule => rule.source)).toEqual(API_PATHS);
+        for (const rule of apiRules) {
+            expect(policyOf(rule)).toBe(OLD_POLICY.replace("connect-src 'self'", `connect-src 'self' ${API}`));
+        }
+        for (const rule of policies.slice(0, -API_PATHS.length)) expect(policyOf(rule)).toBe(OLD_POLICY);
+        expect(policies.filter(rule => API_PATHS.includes(rule.source))).toHaveLength(API_PATHS.length);
     });
 
     it('adds no rule when the setting is empty', async () => {
         const all = await rules('');
-        expect(all.filter(rule => rule.source === '/treeclicker/delete-account')).toHaveLength(0);
+        expect(all.filter(rule => API_PATHS.includes(rule.source))).toHaveLength(0);
         for (const rule of all.filter(r => policyOf(r))) expect(policyOf(rule)).toBe(OLD_POLICY);
     });
 
     it('adds no rule for an address that is not accepted', async () => {
         const all = await rules('https://*.example.org');
-        expect(all.filter(rule => rule.source === '/treeclicker/delete-account')).toHaveLength(0);
+        expect(all.filter(rule => API_PATHS.includes(rule.source))).toHaveLength(0);
     });
 });
