@@ -77,7 +77,9 @@ function Result({ outcome }: { outcome: Outcome }) {
 
 export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
     const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
+    // The password is read from the field when the form is sent. Only whether it is filled is kept in state.
+    const [hasPassword, setHasPassword] = useState(false);
+    const passwordRef = useRef<HTMLInputElement>(null);
     const [confirmed, setConfirmed] = useState(false);
     const [busy, setBusy] = useState(false);
     const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -89,7 +91,7 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
 
     const available = apiUrl !== '';
     const done = outcome?.kind === 'deleted';
-    const filled = email.trim() !== '' && password !== '' && confirmed;
+    const filled = email.trim() !== '' && hasPassword && confirmed;
     const canSubmit = hydrated && available && !busy && !done && filled;
 
     useEffect(() => {
@@ -114,10 +116,11 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
 
         setBusy(true);
         setOutcome(null);
-        const result = await deleteAccount(apiUrl, email.trim(), password);
+        const result = await deleteAccount(apiUrl, email.trim(), passwordRef.current?.value ?? '');
         sending.current = false;
         if (result.kind === 'deleted') {
-            setPassword('');
+            if (passwordRef.current) passwordRef.current.value = '';
+            setHasPassword(false);
             setEmail('');
             setConfirmed(false);
         }
@@ -150,9 +153,9 @@ export default function DeleteAccountForm({ apiUrl }: { apiUrl: string }) {
                     required
                     maxLength={128}
                     autoComplete="current-password"
-                    value={password}
+                    ref={passwordRef}
                     disabled={locked}
-                    onChange={event => setPassword(event.target.value)}
+                    onChange={event => setHasPassword(event.target.value !== '')}
                     className={FIELD_CLASS}
                 />
             </label>

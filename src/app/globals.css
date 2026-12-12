@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Theme variables and class sources for the app-kit components, used by the Treeclicker admin page. */
+@import "@sjolystinnovation/app-kit/styles.css";
 
 /* Geist is self-hosted by next/font under /_next/static/media, so the CSP's font-src 'self' holds.
    `inline` embeds the stack in the utilities, since the variable is set by a class on <html>. */

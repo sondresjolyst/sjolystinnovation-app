@@ -83,6 +83,15 @@ describe('DeleteAccountForm fields', () => {
         expect(button()).toBeDisabled();
     });
 
+    it('keeps the password out of the input value attribute and of React state', async () => {
+        const user = userEvent.setup();
+        render(<DeleteAccountForm apiUrl={API} />);
+        await user.type(screen.getByLabelText('Password'), 'Secret123');
+
+        expect(screen.getByLabelText('Password')).toHaveValue('Secret123');
+        expect(screen.getByLabelText('Password')).not.toHaveAttribute('value');
+    });
+
     it('is disabled with a reason when the API address is not set', () => {
         render(<DeleteAccountForm apiUrl="" />);
 
