@@ -1,4 +1,4 @@
-FROM node:26.13.1-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS builder
+FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS builder
 
 # Names the environment being built for. Anything but prod/production serves a robots.txt that
 # disallows crawling, so a test host is not indexed as a duplicate of the live site.
@@ -22,7 +22,7 @@ ENV NODE_ENV=production
 
 RUN npm run build
 
-FROM node:26.13.1-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS runner
+FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS runner
 
 WORKDIR /app
 
