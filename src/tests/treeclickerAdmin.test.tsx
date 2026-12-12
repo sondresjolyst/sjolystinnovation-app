@@ -1,41 +1,49 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { defaultLegalPagesEditorStrings } from '@sjolystinnovation/app-kit/admin';
 import AdminPanel from '@/components/treeclicker/AdminPanel';
 import Footer from '@/components/Footer';
 import sitemap from '@/app/sitemap';
 import { TREECLICKER_ADMIN_PATH, TREECLICKER_PATHS } from '@/lib/treeclicker';
+import { createLegalService, parseTimestamp, signIn } from '@/lib/treeclickerAdmin';
+import { ADMIN_EDITOR_STRINGS } from '@/lib/treeclickerAdminStrings';
 
 const API = 'https://api.example.test';
 const TOKEN = 'header.payload.signature';
+const REFRESH = 'refresh-1';
 const EMAIL = 'admin@example.test';
 const PASSWORD = 'Secret123';
 
 type Answer = Response | Error | (() => Response | Promise<Response>);
+type Routes = Record<string, Answer[] | (() => Response | Promise<Response>)>;
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 }
 
-const TERMS = { key: 'terms', locale: 'en', title: 'Terms for Treeclicker', bodyMarkdown: 'The terms text.', updatedAt: '2026-12-01T10:00:00Z', version: '4' };
-const PRIVACY = { key: 'privacy', locale: 'en', title: 'Privacy policy for Treeclicker', bodyMarkdown: 'The privacy text.', updatedAt: '2026-12-01T10:00:00Z', version: '2' };
+// Times and versions as the API writes them, with six fraction digits.
+const STAMP = '2026-10-19T12:34:56.123456Z';
+const TERMS = { key: 'terms', locale: 'en', title: 'Terms for Treeclicker', bodyMarkdown: 'The terms text.', updatedAt: STAMP, version: STAMP };
+const PRIVACY = { key: 'privacy', locale: 'en', title: 'Privacy policy for Treeclicker', bodyMarkdown: 'The privacy text.', updatedAt: '2026-10-20T08:00:00.654321Z', version: '2026-10-20T08:00:00.654321Z' };
 const PAGES = [TERMS, PRIVACY];
 const REVISIONS = [
-    { id: 9, savedAt: '2026-12-01T10:00:00Z', title: 'Terms for Treeclicker' },
-    { id: 8, savedAt: '2026-11-01T10:00:00Z', title: 'Older terms title' },
+    { id: 9, savedAt: STAMP, title: 'Terms for Treeclicker' },
+    { id: 8, savedAt: '2026-09-01T10:00:00.000001Z', title: 'Older terms title' },
 ];
-const REVISION_8 = { id: 8, key: 'terms', locale: 'en', title: 'Older terms title', bodyMarkdown: 'Older body text.', savedAt: '2026-11-01T10:00:00Z', savedBy: 'u1' };
+const REVISION_8 = { id: 8, key: 'terms', locale: 'en', title: 'Older terms title', bodyMarkdown: 'Older body text.', savedAt: '2026-09-01T10:00:00.000001Z', savedBy: 'u1' };
 
-const loginOk = () => json({ token: TOKEN, refreshToken: 'r', emailVerified: true, pendingConsents: [] });
+const loginOk = (token = TOKEN, refresh = REFRESH) => json({ token, refreshToken: refresh, emailVerified: true, pendingConsents: [] });
 const pages = () => json(PAGES);
 const revisions = () => json(REVISIONS);
+const noContent = () => new Response(null, { status: 204 });
 
 /**
  * Answers by "METHOD /path". A list is a queue that is used up, a function answers every time.
  * A call that nothing answers fails the test.
  */
-function mockApi(routes: Record<string, Answer[] | (() => Response | Promise<Response>)>) {
+function mockApi(routes: Routes) {
     const queues = new Map(Object.entries(routes).map(([key, value]) => [key, Array.isArray(value) ? [...value] : value]));
     return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
         const url = new URL(String(input));
@@ -49,9 +57,10 @@ function mockApi(routes: Record<string, Answer[] | (() => Response | Promise<Res
 }
 
 /** The routes of a signed in session with the editor open. */
-function session(extra: Record<string, Answer[] | (() => Response | Promise<Response>)> = {}) {
+function session(extra: Routes = {}) {
     return mockApi({
         'POST /api/auth/login': [loginOk()],
+        'POST /api/auth/logout': noContent,
         'GET /api/content/legal': pages,
         'GET /api/content/legal/terms/en/revisions': revisions,
         'GET /api/content/legal/privacy/en/revisions': () => json([]),
@@ -70,13 +79,14 @@ function calls(fetchMock: ReturnType<typeof mockApi>) {
 }
 
 const signInButton = () => screen.getByRole('button', { name: 'Sign in' });
+const password = () => screen.getByLabelText('Password');
 
 async function fillSignIn(user: ReturnType<typeof userEvent.setup>) {
     await user.type(screen.getByLabelText('Email address'), EMAIL);
-    await user.type(screen.getByLabelText('Password'), PASSWORD);
+    await user.type(password(), PASSWORD);
 }
 
-async function signIn() {
+async function signIn_() {
     const user = userEvent.setup();
     render(<AdminPanel apiUrl={API} />);
     await fillSignIn(user);
@@ -84,14 +94,25 @@ async function signIn() {
     return user;
 }
 
-async function openEditor(extra: Record<string, Answer[] | (() => Response | Promise<Response>)> = {}) {
+async function openEditor(extra: Routes = {}) {
     const fetchMock = session(extra);
-    const user = await signIn();
+    const user = await signIn_();
     expect(await screen.findByLabelText('Title')).toHaveValue(TERMS.title);
     return { fetchMock, user };
 }
 
+/** Types a new sign-in into the form that shows while signed out. */
+async function signInAgain(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText('Email address'), EMAIL);
+    await user.type(password(), PASSWORD);
+    await user.click(signInButton());
+}
+
+const ENDED = 'Your sign-in ended. Sign in again. Your changes are still here.';
+const formatted = (iso: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'long' }).format(new Date(iso.replace(/(\.\d{3})\d+/, '$1')));
+
 afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.resetModules();
@@ -105,9 +126,9 @@ describe('sign-in form', () => {
 
         expect(screen.getByLabelText('Email address')).toHaveAttribute('autocomplete', 'username');
         expect(screen.getByLabelText('Email address')).toHaveAttribute('type', 'email');
-        expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password');
-        expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
-        expect(screen.getByLabelText('Password')).not.toHaveAttribute('name');
+        expect(password()).toHaveAttribute('autocomplete', 'current-password');
+        expect(password()).toHaveAttribute('type', 'password');
+        expect(password()).not.toHaveAttribute('name');
     });
 
     it('renders the button disabled on the server', () => {
@@ -123,8 +144,22 @@ describe('sign-in form', () => {
         expect(signInButton()).toHaveAccessibleDescription('Enter your email address and password to sign in.');
         await user.type(screen.getByLabelText('Email address'), EMAIL);
         expect(signInButton()).toBeDisabled();
-        await user.type(screen.getByLabelText('Password'), PASSWORD);
+        await user.type(password(), PASSWORD);
         expect(signInButton()).toBeEnabled();
+    });
+
+    it('keeps the password out of the value attribute and clears the field after the call', async () => {
+        mockApi({ 'POST /api/auth/login': [json({ code: 'invalidCredentials' }, 401)] });
+        const user = userEvent.setup();
+        render(<AdminPanel apiUrl={API} />);
+        await fillSignIn(user);
+
+        expect(password()).toHaveValue(PASSWORD);
+        expect(password()).not.toHaveAttribute('value');
+        await user.click(signInButton());
+        await screen.findByRole('alert');
+        expect(password()).toHaveValue('');
+        expect(password()).not.toHaveAttribute('value');
     });
 
     it('sends nothing while the button is disabled', async () => {
@@ -132,7 +167,7 @@ describe('sign-in form', () => {
         const user = userEvent.setup();
         render(<AdminPanel apiUrl={API} />);
         await user.type(screen.getByLabelText('Email address'), EMAIL);
-        await user.type(screen.getByLabelText('Password'), '{Enter}');
+        await user.type(password(), '{Enter}');
 
         expect(fetchMock).not.toHaveBeenCalled();
     });
@@ -184,7 +219,7 @@ describe('sign-in calls', () => {
         }
     });
 
-    it('keeps the token and the password out of storage and cookies', async () => {
+    it('keeps the tokens and the password out of storage and cookies', async () => {
         const { user } = await openEditor();
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -192,25 +227,17 @@ describe('sign-in calls', () => {
         expect(document.cookie).toBe('');
     });
 
-    it('clears the password after the login call and shows the sign-in form again after sign out', async () => {
-        const { user } = await openEditor();
-        await user.click(screen.getByRole('button', { name: 'Sign out' }));
-
-        expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
-        expect(screen.getByLabelText('Password')).toHaveValue('');
-    });
-
     it('clears the password and keeps the form when the sign-in fails', async () => {
         mockApi({ 'POST /api/auth/login': [json({ message: 'x', code: 'invalidCredentials' }, 401)] });
-        await signIn();
+        await signIn_();
 
         expect(await screen.findByRole('alert')).toBeInTheDocument();
-        expect(screen.getByLabelText('Password')).toHaveValue('');
+        expect(password()).toHaveValue('');
     });
 
     it('moves focus to the result', async () => {
         mockApi({ 'POST /api/auth/login': [json({ code: 'invalidCredentials' }, 401)] });
-        await signIn();
+        await signIn_();
 
         expect(await screen.findByRole('alert')).toHaveFocus();
     });
@@ -219,7 +246,7 @@ describe('sign-in calls', () => {
 describe('sign-in results', () => {
     async function failWith(answers: Answer[]) {
         const fetchMock = mockApi({ 'POST /api/auth/login': answers, 'GET /api/content/legal': pages });
-        await signIn();
+        await signIn_();
         return fetchMock;
     }
 
@@ -273,25 +300,38 @@ describe('sign-in results', () => {
     it('says the account is not an admin on 403 and stays signed out', async () => {
         const fetchMock = mockApi({
             'POST /api/auth/login': [loginOk()],
+            'POST /api/auth/logout': noContent,
             'GET /api/content/legal': [new Response(null, { status: 403 })],
         });
-        await signIn();
+        await signIn_();
 
         expect(await screen.findByRole('alert')).toHaveTextContent('This account is not an admin. You are not signed in.');
         expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
-        expect(screen.getByLabelText('Password')).toHaveValue('');
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(password()).toHaveValue('');
+        expect(calls(fetchMock).filter(c => !c.url.endsWith('/logout'))).toHaveLength(2);
     });
 
-    it('says the sign-in failed when the admin check gives an error', async () => {
-        mockApi({ 'POST /api/auth/login': [loginOk()], 'GET /api/content/legal': [json({}, 500)] });
-        await signIn();
+    it('shows the wait when the admin check gets 429', async () => {
+        mockApi({
+            'POST /api/auth/login': [loginOk()],
+            'POST /api/auth/logout': noContent,
+            'GET /api/content/legal': [json({}, 429, { 'Retry-After': '20' })],
+        });
+        await signIn_();
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts. Wait 20 seconds and try again.');
+        expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
+    });
+
+    it('says something went wrong when the admin check gives an error', async () => {
+        mockApi({ 'POST /api/auth/login': [loginOk()], 'POST /api/auth/logout': noContent, 'GET /api/content/legal': [json({}, 500)] });
+        await signIn_();
         expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
     });
 
     it('says there is no connection when the admin check cannot reach the API', async () => {
-        mockApi({ 'POST /api/auth/login': [loginOk()], 'GET /api/content/legal': [new TypeError('Failed to fetch')] });
-        await signIn();
+        mockApi({ 'POST /api/auth/login': [loginOk()], 'POST /api/auth/logout': noContent, 'GET /api/content/legal': [new TypeError('Failed to fetch')] });
+        await signIn_();
         expect(await screen.findByRole('alert')).toHaveTextContent('We could not reach the server.');
     });
 
@@ -299,7 +339,7 @@ describe('sign-in results', () => {
         const fetchMock = await failWith([json({ code: 'invalidCredentials' }, 401), loginOk()]);
         await screen.findByRole('alert');
         const user = userEvent.setup();
-        await user.type(screen.getByLabelText('Password'), PASSWORD);
+        await user.type(password(), PASSWORD);
         await user.click(signInButton());
 
         expect(await screen.findByLabelText('Title')).toBeInTheDocument();
@@ -307,11 +347,97 @@ describe('sign-in results', () => {
     });
 });
 
+describe('timeouts', () => {
+    function hang() {
+        return vi.spyOn(globalThis, 'fetch').mockImplementation(
+            (_url, init) =>
+                new Promise((_resolve, reject) => {
+                    init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
+                }),
+        );
+    }
+
+    it('reads a sign-in that takes 30 seconds as no connection', async () => {
+        vi.useFakeTimers();
+        hang();
+        const outcome = signIn(API, EMAIL, PASSWORD);
+        await vi.advanceTimersByTimeAsync(30_000);
+
+        expect(await outcome).toEqual({ kind: 'offline' });
+    });
+
+    it('says it does not know if the page was saved when a save times out', async () => {
+        vi.useFakeTimers();
+        hang();
+        const service = createLegalService(API, () => TOKEN, () => {});
+        const saved = expect(service.save({ key: 'terms', locale: 'en', title: 'T', bodyMarkdown: 'B' })).rejects.toThrow(
+            'We do not know if the page was saved. Reload the page and check.',
+        );
+        await vi.advanceTimersByTimeAsync(30_000);
+
+        await saved;
+    });
+});
+
+describe('legal service', () => {
+    const save = { key: 'terms', locale: 'en', title: 'T', bodyMarkdown: 'B' };
+
+    it('says it does not know if the page was saved when a save loses the connection', async () => {
+        mockApi({ 'PUT /api/content/legal/terms/en': [new TypeError('Failed to fetch')] });
+        const service = createLegalService(API, () => TOKEN, () => {});
+
+        await expect(service.save(save)).rejects.toThrow('We do not know if the page was saved. Reload the page and check.');
+    });
+
+    it('keeps the plain connection text for reads', async () => {
+        mockApi({ 'GET /api/content/legal': [new TypeError('Failed to fetch')] });
+        const service = createLegalService(API, () => TOKEN, () => {});
+
+        await expect(service.listAll()).rejects.toThrow('We could not reach the server. Check your connection and try again.');
+    });
+
+    it('gives a plain sentence for an answer that is not JSON, never a browser error text', async () => {
+        mockApi({ 'GET /api/content/legal': [new Response('<html>oops</html>', { status: 200 })], 'PUT /api/content/legal/terms/en': [new Response('', { status: 200 })] });
+        const service = createLegalService(API, () => TOKEN, () => {});
+
+        await expect(service.listAll()).rejects.toThrow(/^Something went wrong\. Try again\.$/);
+        await expect(service.save(save)).rejects.toThrow(/^Something went wrong\. Try again\.$/);
+    });
+
+    it('reads the token at call time and reports which token got the 401', async () => {
+        const fetchMock = mockApi({ 'GET /api/content/legal': [json({}, 401), pages()] });
+        let token: string | null = 'one';
+        const ended = vi.fn();
+        const service = createLegalService(API, () => token, ended);
+
+        await expect(service.listAll()).rejects.toThrow('Your sign-in ended. Sign in again.');
+        expect(ended).toHaveBeenCalledWith('one');
+        token = 'two';
+        await service.listAll();
+        expect(new Headers(fetchMock.mock.calls[1]![1]?.headers).get('authorization')).toBe('Bearer two');
+    });
+
+    it('sends no request without a token', async () => {
+        const fetchMock = mockApi({});
+        const service = createLegalService(API, () => null, () => {});
+
+        await expect(service.listAll()).rejects.toThrow('Your sign-in ended. Sign in again.');
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('reads API times with six fraction digits', () => {
+        expect(parseTimestamp(STAMP)?.toISOString()).toBe('2026-10-19T12:34:56.123Z');
+        expect(parseTimestamp('2026-10-19T12:34:56Z')?.toISOString()).toBe('2026-10-19T12:34:56.000Z');
+        expect(parseTimestamp('2026-10-19T12:34:56.5')?.toISOString()).toBe('2026-10-19T12:34:56.500Z');
+        expect(parseTimestamp('nonsense')).toBeNull();
+    });
+});
+
 describe('editor', () => {
     it('loads the pages with Terms first and shows the note about the public pages', async () => {
         await openEditor();
 
-        expect(screen.getByLabelText('Content (Markdown)')).toHaveValue(TERMS.bodyMarkdown);
+        expect(screen.getByLabelText('Text, in Markdown')).toHaveValue(TERMS.bodyMarkdown);
         expect(screen.getByRole('button', { name: 'Terms' })).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByRole('button', { name: 'Privacy policy' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'English' })).toBeInTheDocument();
@@ -327,7 +453,7 @@ describe('editor', () => {
     });
 
     it('saves with PUT, the token and the title and body', async () => {
-        const saved = { ...TERMS, title: 'New title', version: '5' };
+        const saved = { ...TERMS, title: 'New title' };
         const { fetchMock, user } = await openEditor({ 'PUT /api/content/legal/terms/en': [json(saved)] });
         await user.clear(screen.getByLabelText('Title'));
         await user.type(screen.getByLabelText('Title'), 'New title');
@@ -347,7 +473,7 @@ describe('editor', () => {
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
         const field = screen.getByLabelText('Title');
-        await waitFor(() => expect(field).toHaveAccessibleDescription('At most 200 characters.'));
+        await waitFor(() => expect(field).toHaveAccessibleDescription('Use at most 200 characters.'));
         expect(field).toHaveAttribute('aria-invalid', 'true');
     });
 
@@ -356,7 +482,7 @@ describe('editor', () => {
         const { user } = await openEditor({ 'PUT /api/content/legal/terms/en': [json(problem, 400)] });
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
-        await waitFor(() => expect(screen.getByLabelText('Title')).toHaveAccessibleDescription('Required.'));
+        await waitFor(() => expect(screen.getByLabelText('Title')).toHaveAccessibleDescription('Fill this in.'));
     });
 
     it('lists the earlier versions and opens one', async () => {
@@ -372,44 +498,216 @@ describe('editor', () => {
         expect(call.method).toBe('GET');
         expect(call.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
     });
+});
 
-    it('drops the token and shows the sign-in form when a save gets 401', async () => {
-        const { fetchMock, user } = await openEditor({ 'PUT /api/content/legal/terms/en': [json({}, 401)] });
+describe('a sign-in that ends keeps the editor', () => {
+    const putRoute = 'PUT /api/content/legal/terms/en';
+
+    it('keeps the typed text, asks for a new sign-in and sends the text with the new token on the next save', async () => {
+        const saved = { ...TERMS, title: 'Draft title' };
+        const { fetchMock, user } = await openEditor({
+            'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk('token-2', 'refresh-2')],
+            [putRoute]: [json({}, 401), json(saved)],
+        });
+        await user.clear(screen.getByLabelText('Title'));
+        await user.type(screen.getByLabelText('Title'), 'Draft title');
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
-        expect(await screen.findByText('Your sign-in ended. Sign in again.')).toBeInTheDocument();
+        expect(await screen.findByText(ENDED)).toBeInTheDocument();
+        const title = screen.getByLabelText('Title');
+        expect(title).toHaveValue('Draft title');
+        expect(title.closest('[inert]')).not.toBeNull();
+        expect(title.closest('[aria-hidden="true"]')).not.toBeNull();
         expect(screen.getByLabelText('Email address')).toBeInTheDocument();
-        expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
-        expect(localStorage.length + sessionStorage.length).toBe(0);
-        expect(calls(fetchMock).filter(c => c.method === 'PUT')).toHaveLength(1);
-    });
 
-    it('drops the token when loading the pages gets 401', async () => {
-        mockApi({ 'POST /api/auth/login': [loginOk()], 'GET /api/content/legal': [pages(), json({}, 401)] });
-        await signIn();
-
-        expect(await screen.findByText('Your sign-in ended. Sign in again.')).toBeInTheDocument();
-        expect(screen.getByLabelText('Email address')).toBeInTheDocument();
-    });
-
-    it('sends no admin call after the token is dropped', async () => {
-        const { fetchMock, user } = await openEditor({ 'PUT /api/content/legal/terms/en': [json({}, 401)] });
+        await signInAgain(user);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument());
+        expect(screen.getByLabelText('Title')).toHaveValue('Draft title');
+        expect(screen.getByLabelText('Title').closest('[inert]')).toBeNull();
         await user.click(screen.getByRole('button', { name: 'Save' }));
-        await screen.findByText('Your sign-in ended. Sign in again.');
-        const count = fetchMock.mock.calls.length;
+
+        await waitFor(() => expect(calls(fetchMock).filter(c => c.method === 'PUT')).toHaveLength(2));
+        const second = calls(fetchMock).filter(c => c.method === 'PUT')[1]!;
+        expect(second.headers.get('authorization')).toBe('Bearer token-2');
+        expect(JSON.parse(String(second.body)).title).toBe('Draft title');
+        expect(localStorage.length + sessionStorage.length).toBe(0);
+    });
+
+    it('covers the accept section as well while signed out', async () => {
+        const { user } = await openEditor({ [putRoute]: [json({}, 401)] });
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        await screen.findByText(ENDED);
+
+        const accept = screen.getByRole('button', { name: 'Ask players to accept the terms again', hidden: true });
+        expect(accept.closest('[inert]')).not.toBeNull();
+        expect(accept.closest('[aria-hidden="true"]')).not.toBeNull();
+    });
+
+    it('keeps the typed text after Sign out and shows the plain form with no notice', async () => {
+        const { user } = await openEditor();
+        await user.type(screen.getByLabelText('Title'), ' extra');
+        await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+        expect(screen.getByLabelText('Email address')).toBeInTheDocument();
+        expect(screen.queryByText(/Your sign-in ended/)).not.toBeInTheDocument();
+        expect(password()).toHaveValue('');
+        expect(screen.getByLabelText('Title')).toHaveValue(`${TERMS.title} extra`);
+        expect(screen.getByLabelText('Title').closest('[inert]')).not.toBeNull();
+    });
+
+    it('stays signed out with the text in place when the new account is not an admin', async () => {
+        const { fetchMock, user } = await openEditor({
+            'POST /api/auth/login': [loginOk(), loginOk('token-2', 'refresh-2')],
+            'GET /api/content/legal': [pages(), pages(), new Response(null, { status: 403 })],
+        });
+        await user.type(screen.getByLabelText('Title'), ' extra');
+        await user.click(screen.getByRole('button', { name: 'Sign out' }));
+        await signInAgain(user);
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('This account is not an admin. You are not signed in.');
+        expect(screen.getByLabelText('Title')).toHaveValue(`${TERMS.title} extra`);
+        expect(screen.getByLabelText('Title').closest('[inert]')).not.toBeNull();
+        const logouts = calls(fetchMock).filter(c => c.url.endsWith('/api/auth/logout'));
+        expect(logouts.map(c => JSON.parse(String(c.body)).refreshToken)).toEqual([REFRESH, 'refresh-2']);
+    });
+
+    it('loads the editor after a new sign-in when the first load got 401', async () => {
+        mockApi({
+            'POST /api/auth/login': [loginOk(), loginOk('token-2', 'refresh-2')],
+            'GET /api/content/legal': [pages(), json({}, 401), pages(), pages()],
+            'GET /api/content/legal/terms/en/revisions': revisions,
+        });
+        const user = await signIn_();
+        await screen.findByText(ENDED);
+        await signInAgain(user);
+
+        expect(await screen.findByLabelText('Title')).toHaveValue(TERMS.title);
+    });
+
+    it('ignores a 401 for a token that is no longer the current one', async () => {
+        let release: (value: Response) => void = () => {};
+        const late = new Promise<Response>(resolve => (release = resolve));
+        const { user } = await openEditor({
+            'POST /api/auth/login': [loginOk(), loginOk('token-2', 'refresh-2')],
+            [putRoute]: () => late,
+        });
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        await user.click(screen.getByRole('button', { name: 'Sign out' }));
+        await signInAgain(user);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument());
+        await act(async () => release(json({}, 401)));
+
+        expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+        expect(screen.queryByText(/Your sign-in ended/)).not.toBeInTheDocument();
+    });
+});
+
+describe('ending the sign-in on the server', () => {
+    const logoutCalls = (fetchMock: ReturnType<typeof mockApi>) => calls(fetchMock).filter(c => c.url.endsWith('/api/auth/logout'));
+
+    it('posts the refresh token to logout on Sign out', async () => {
+        const { fetchMock, user } = await openEditor();
+        await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+        await waitFor(() => expect(logoutCalls(fetchMock)).toHaveLength(1));
+        const [call] = logoutCalls(fetchMock);
+        expect(call).toMatchObject({ method: 'POST', url: `${API}/api/auth/logout` });
+        expect(call!.headers.get('content-type')).toBe('application/json');
+        expect(JSON.parse(String(call!.body))).toEqual({ refreshToken: REFRESH });
+        expect(call!.init?.credentials).toBe('omit');
+    });
+
+    it('does not wait for the logout and shows no error when it fails', async () => {
+        const { user } = await openEditor({ 'POST /api/auth/logout': () => new Promise<Response>(() => {}) });
+        await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+        expect(screen.getByLabelText('Email address')).toBeEnabled();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('shows no error when the logout cannot reach the API', async () => {
+        const { user } = await openEditor({ 'POST /api/auth/logout': [new TypeError('Failed to fetch')] });
+        await user.click(screen.getByRole('button', { name: 'Sign out' }));
         await new Promise(resolve => setTimeout(resolve, 20));
 
-        expect(fetchMock.mock.calls.length).toBe(count);
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(screen.getByLabelText('Email address')).toBeInTheDocument();
+    });
+
+    it('posts the refresh token to logout when the account is not an admin', async () => {
+        const fetchMock = mockApi({
+            'POST /api/auth/login': [loginOk()],
+            'POST /api/auth/logout': noContent,
+            'GET /api/content/legal': [new Response(null, { status: 403 })],
+        });
+        await signIn_();
+        await screen.findByRole('alert');
+
+        await waitFor(() => expect(logoutCalls(fetchMock)).toHaveLength(1));
+        expect(JSON.parse(String(logoutCalls(fetchMock)[0]!.body))).toEqual({ refreshToken: REFRESH });
+    });
+
+    it('sends no logout after a wrong password', async () => {
+        const fetchMock = mockApi({ 'POST /api/auth/login': [json({ code: 'invalidCredentials' }, 401)] });
+        await signIn_();
+        await screen.findByRole('alert');
+
+        expect(logoutCalls(fetchMock)).toHaveLength(0);
+    });
+});
+
+describe('focus', () => {
+    it('moves to the signed in line after sign-in', async () => {
+        await openEditor();
+        expect(screen.getByText('You are signed in.')).toHaveFocus();
+    });
+
+    it('moves to the form heading after Sign out', async () => {
+        const { user } = await openEditor();
+        await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+        expect(screen.getByRole('heading', { name: 'Sign in' })).toHaveFocus();
+    });
+
+    it('moves to the notice after the sign-in ended', async () => {
+        const { user } = await openEditor({ 'PUT /api/content/legal/terms/en': [json({}, 401)] });
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        expect(await screen.findByText(ENDED)).toHaveFocus();
+    });
+
+    it('moves back to the opening button after Cancel', async () => {
+        const { user } = await openEditor();
+        const privacy = screen.getByRole('button', { name: 'Ask players to accept the privacy policy again' });
+        await user.click(privacy);
+        await screen.findByRole('button', { name: 'Cancel' });
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        await waitFor(() => expect(privacy).toHaveFocus());
+    });
+
+    it('moves to the result after an answer', async () => {
+        const { user } = await openEditor({ 'POST /api/admin/legal/terms/require-acceptance': [json({ document: 'terms', version: STAMP, effectiveFrom: STAMP })] });
+        await user.click(screen.getByRole('button', { name: 'Ask players to accept the terms again' }));
+        await user.click(await screen.findByRole('button', { name: 'Ask players' }));
+
+        await waitFor(() => expect(screen.getByText(/Players are asked to accept the terms/).closest('[tabindex="-1"]')).toHaveFocus());
+    });
+
+    it('does not take focus on the first render', () => {
+        render(<AdminPanel apiUrl={API} />);
+        expect(document.body).toHaveFocus();
     });
 });
 
 describe('ask players to accept again', () => {
-    const EFFECTIVE = '2026-12-12T10:30:00Z';
-    const effective = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'long' }).format(new Date(EFFECTIVE));
     const acceptRoute = 'POST /api/admin/legal/terms/require-acceptance';
-    const CONFIRM = 'Every player must accept the terms again before cloud save works for them. Save your changes first. This cannot be undone.';
+    const answer = () => json({ document: 'terms', version: STAMP, effectiveFrom: '2026-12-12T10:30:00.123456Z' });
     const acceptTerms = () => screen.getByRole('button', { name: 'Ask players to accept the terms again' });
+    const confirmText = (name: string, iso: string) =>
+        `Players will be asked to accept ${name} that were saved on ${formatted(iso)}. Changes you have not saved are not included. Every player must accept before cloud save and name changes work for them. This cannot be undone.`;
+    const askButton = () => screen.findByRole('button', { name: 'Ask players' });
 
     it('has one button per document under a heading', async () => {
         await openEditor();
@@ -419,88 +717,87 @@ describe('ask players to accept again', () => {
         expect(screen.getByRole('button', { name: 'Ask players to accept the privacy policy again' })).toBeInTheDocument();
     });
 
-    it('opens a confirm step in place and sends nothing', async () => {
+    it('reads the stored pages first and says which text players will accept', async () => {
         const { fetchMock, user } = await openEditor();
         const before = fetchMock.mock.calls.length;
         await user.click(acceptTerms());
 
-        expect(screen.getByText(CONFIRM)).toBeInTheDocument();
+        expect(await screen.findByText(confirmText('the terms', STAMP))).toBeInTheDocument();
+        const added = calls(fetchMock).slice(before);
+        expect(added).toHaveLength(1);
+        expect(added[0]).toMatchObject({ method: 'GET', url: `${API}/api/content/legal` });
+        expect(added[0]!.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
         expect(screen.getByRole('button', { name: 'Ask players' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
-        expect(fetchMock.mock.calls.length).toBe(before);
     });
 
-    it('uses the privacy policy wording for the privacy policy', async () => {
+    it('uses the privacy policy and its own saved time for the privacy policy', async () => {
         const { user } = await openEditor();
         await user.click(screen.getByRole('button', { name: 'Ask players to accept the privacy policy again' }));
 
-        expect(
-            screen.getByText('Every player must accept the privacy policy again before cloud save works for them. Save your changes first. This cannot be undone.'),
-        ).toBeInTheDocument();
+        expect(await screen.findByText(confirmText('the privacy policy', PRIVACY.updatedAt))).toBeInTheDocument();
+    });
+
+    it('shows no confirm step and a sentence when the read fails', async () => {
+        const { fetchMock, user } = await openEditor({ 'GET /api/content/legal': [pages(), pages(), json({}, 500)] });
+        await user.click(acceptTerms());
+
+        expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ask players' })).not.toBeInTheDocument();
+        expect(calls(fetchMock).some(c => c.url.includes('require-acceptance'))).toBe(false);
+        expect(acceptTerms()).toBeEnabled();
+    });
+
+    it('shows no confirm step when the stored page has no saved time', async () => {
+        const { user } = await openEditor({ 'GET /api/content/legal': [pages(), pages(), json([{ ...TERMS, updatedAt: 'nonsense' }])] });
+        await user.click(acceptTerms());
+
+        expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ask players' })).not.toBeInTheDocument();
+    });
+
+    it('shows the wait when the read gets 429', async () => {
+        const { user } = await openEditor({ 'GET /api/content/legal': [pages(), pages(), json({}, 429, { 'Retry-After': '45' })] });
+        await user.click(acceptTerms());
+
+        expect(await screen.findByText('Too many requests. Wait 45 seconds and try again.')).toBeInTheDocument();
     });
 
     it('sends nothing when the admin cancels', async () => {
         const { fetchMock, user } = await openEditor();
-        const before = fetchMock.mock.calls.length;
         await user.click(acceptTerms());
+        await askButton();
+        const before = fetchMock.mock.calls.length;
         await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-        expect(screen.queryByText(CONFIRM)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ask players' })).not.toBeInTheDocument();
         expect(fetchMock.mock.calls.length).toBe(before);
         expect(calls(fetchMock).some(c => c.url.includes('require-acceptance'))).toBe(false);
     });
 
-    it('sends a POST with the token and no body, then reads the stored page, and shows the time', async () => {
-        const { fetchMock, user } = await openEditor({
-            [acceptRoute]: [json({ document: 'terms', version: '4', effectiveFrom: EFFECTIVE })],
-        });
+    it('sends a POST with the token and no body and says players are asked', async () => {
+        const { fetchMock, user } = await openEditor({ [acceptRoute]: [answer()] });
         await user.click(acceptTerms());
-        await user.click(screen.getByRole('button', { name: 'Ask players' }));
+        await user.click(await askButton());
 
-        expect(await screen.findByText(`Players must accept the terms again from ${effective}.`)).toBeInTheDocument();
+        expect(await screen.findByText('Players are asked to accept the terms. It reaches players who are in the game within about 1 minute.')).toBeInTheDocument();
         const all = calls(fetchMock);
-        const index = all.findIndex(c => c.url.includes('require-acceptance'));
-        expect(all[index]).toMatchObject({ method: 'POST', url: `${API}/api/admin/legal/terms/require-acceptance` });
-        expect(all[index]!.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
-        expect(all[index]!.body).toBeNull();
-        expect(all[index + 1]).toMatchObject({ method: 'GET', url: `${API}/api/content/legal` });
-        expect(all[index + 1]!.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+        const post = all.find(c => c.url.includes('require-acceptance'))!;
+        expect(post).toMatchObject({ method: 'POST', url: `${API}/api/admin/legal/terms/require-acceptance` });
+        expect(post.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+        expect(post.body).toBeNull();
+        expect(all.at(-1)).toBe(post);
         expect(screen.queryByText(/is not the version/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/from \d/)).not.toBeInTheDocument();
     });
 
     it('sends the privacy key for the privacy policy', async () => {
-        const { fetchMock, user } = await openEditor({
-            'POST /api/admin/legal/privacy/require-acceptance': [json({ document: 'privacy', version: '2', effectiveFrom: EFFECTIVE })],
-        });
+        const { fetchMock, user } = await openEditor({ 'POST /api/admin/legal/privacy/require-acceptance': [answer()] });
         await user.click(screen.getByRole('button', { name: 'Ask players to accept the privacy policy again' }));
-        await user.click(screen.getByRole('button', { name: 'Ask players' }));
+        await user.click(await askButton());
 
-        expect(await screen.findByText(`Players must accept the privacy policy again from ${effective}.`)).toBeInTheDocument();
+        expect(await screen.findByText('Players are asked to accept the privacy policy. It reaches players who are in the game within about 1 minute.')).toBeInTheDocument();
         expect(calls(fetchMock).some(c => c.url === `${API}/api/admin/legal/privacy/require-acceptance`)).toBe(true);
-    });
-
-    it('says plainly when the version in the answer is not the stored version', async () => {
-        const { user } = await openEditor({
-            [acceptRoute]: [json({ document: 'terms', version: '3', effectiveFrom: EFFECTIVE })],
-        });
-        await user.click(acceptTerms());
-        await user.click(screen.getByRole('button', { name: 'Ask players' }));
-
-        expect(await screen.findByText(`Players must accept the terms again from ${effective}.`)).toBeInTheDocument();
-        expect(
-            screen.getByText('The version players must accept is not the version of the stored terms. Save your changes and ask players again.'),
-        ).toBeInTheDocument();
-    });
-
-    it('says when the stored version could not be read', async () => {
-        const { user } = await openEditor({
-            [acceptRoute]: [json({ document: 'terms', version: '4', effectiveFrom: EFFECTIVE })],
-            'GET /api/content/legal': [pages(), pages(), json({}, 500)],
-        });
-        await user.click(acceptTerms());
-        await user.click(screen.getByRole('button', { name: 'Ask players' }));
-
-        expect(await screen.findByText('We could not check the version of the stored terms.')).toBeInTheDocument();
     });
 
     it('sends one request for a double press', async () => {
@@ -508,18 +805,18 @@ describe('ask players to accept again', () => {
         const pending = new Promise<Response>(resolve => (release = resolve));
         const { fetchMock, user } = await openEditor({ [acceptRoute]: () => pending });
         await user.click(acceptTerms());
-        await user.dblClick(screen.getByRole('button', { name: 'Ask players' }));
+        await user.dblClick(await askButton());
 
         expect(calls(fetchMock).filter(c => c.url.includes('require-acceptance'))).toHaveLength(1);
         expect(screen.getByRole('button', { name: 'Ask players to accept the privacy policy again' })).toBeDisabled();
-        release(json({ document: 'terms', version: '4', effectiveFrom: EFFECTIVE }));
-        await screen.findByText(`Players must accept the terms again from ${effective}.`);
+        await act(async () => release(answer()));
+        await screen.findByText(/Players are asked to accept the terms/);
     });
 
     it('shows the wait on 429', async () => {
         const { user } = await openEditor({ [acceptRoute]: [json({}, 429, { 'Retry-After': '45' })] });
         await user.click(acceptTerms());
-        await user.click(screen.getByRole('button', { name: 'Ask players' }));
+        await user.click(await askButton());
 
         expect(await screen.findByText('Too many requests. Wait 45 seconds and try again.')).toBeInTheDocument();
         expect(acceptTerms()).toBeEnabled();
@@ -528,7 +825,7 @@ describe('ask players to accept again', () => {
     it('says when there is no connection', async () => {
         const { user } = await openEditor({ [acceptRoute]: [new TypeError('Failed to fetch')] });
         await user.click(acceptTerms());
-        await user.click(screen.getByRole('button', { name: 'Ask players' }));
+        await user.click(await askButton());
 
         expect(await screen.findByText('We could not reach the server. We do not know if players were asked. Check your connection and try again.')).toBeInTheDocument();
     });
@@ -536,19 +833,89 @@ describe('ask players to accept again', () => {
     it('says something went wrong for any other failure', async () => {
         const { user } = await openEditor({ [acceptRoute]: [json({ detail: 'Secret' }, 500)] });
         await user.click(acceptTerms());
-        await user.click(screen.getByRole('button', { name: 'Ask players' }));
+        await user.click(await askButton());
 
         expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();
         expect(screen.queryByText(/Secret/)).not.toBeInTheDocument();
     });
 
-    it('drops the token when the call gets 401', async () => {
+    it('drops the token when the POST gets 401 and keeps the editor', async () => {
         const { user } = await openEditor({ [acceptRoute]: [json({}, 401)] });
         await user.click(acceptTerms());
-        await user.click(screen.getByRole('button', { name: 'Ask players' }));
+        await user.click(await askButton());
 
-        expect(await screen.findByText('Your sign-in ended. Sign in again.')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+        expect(await screen.findByText(ENDED)).toBeInTheDocument();
+        expect(screen.getByLabelText('Title')).toBeInTheDocument();
+    });
+
+    it('drops the token when the read gets 401', async () => {
+        const { user } = await openEditor({ 'GET /api/content/legal': [pages(), pages(), json({}, 401)] });
+        await user.click(acceptTerms());
+
+        expect(await screen.findByText(ENDED)).toBeInTheDocument();
+    });
+
+    it('drops the answer and shows nothing when the admin signs out while the request is in flight', async () => {
+        let release: (value: Response) => void = () => {};
+        const pending = new Promise<Response>(resolve => (release = resolve));
+        const { user } = await openEditor({
+            'POST /api/auth/login': [loginOk(), loginOk('token-2', 'refresh-2')],
+            [acceptRoute]: () => pending,
+        });
+        await user.click(acceptTerms());
+        await user.click(await askButton());
+        await user.click(screen.getByRole('button', { name: 'Sign out' }));
+        await act(async () => release(answer()));
+
+        expect(screen.queryByText(/Players are asked/)).not.toBeInTheDocument();
+        await signInAgain(user);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument());
+        expect(screen.queryByText(/Players are asked/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ask players' })).not.toBeInTheDocument();
+        expect(acceptTerms()).toBeEnabled();
+    });
+
+    it('drops the read answer when the admin signs out while the read is in flight', async () => {
+        let release: (value: Response) => void = () => {};
+        const pending = new Promise<Response>(resolve => (release = resolve));
+        const { user } = await openEditor({ 'GET /api/content/legal': [pages(), pages(), () => pending] });
+        await user.click(acceptTerms());
+        await user.click(screen.getByRole('button', { name: 'Sign out' }));
+        await act(async () => release(pages()));
+
+        expect(screen.queryByRole('button', { name: 'Ask players' })).not.toBeInTheDocument();
+        expect(screen.queryByText(/Players will be asked/)).not.toBeInTheDocument();
+    });
+});
+
+describe('editor text', () => {
+    it('passes every key of the editor strings', () => {
+        expect(Object.keys(ADMIN_EDITOR_STRINGS).sort()).toEqual(Object.keys(defaultLegalPagesEditorStrings).sort());
+        expect(Object.keys(ADMIN_EDITOR_STRINGS.validation).sort()).toEqual(Object.keys(defaultLegalPagesEditorStrings.validation).sort());
+    });
+
+    it('writes the failures and successes as full sentences', () => {
+        const s = ADMIN_EDITOR_STRINGS;
+        expect(s.bodyMarkdown).toBe('Text, in Markdown');
+        expect(s.loadFailed).toBe('We could not load the legal pages.');
+        expect(s.saveFailed).toBe('We could not save the page.');
+        expect(s.revisionsFailed).toBe('We could not load the earlier versions.');
+        expect(s.revisionFailed).toBe('We could not open that version.');
+        expect(s.required).toBe('Fill in the title and the text.');
+        expect(s.saved).toBe('The page is saved.');
+        for (const value of [s.loadFailed, s.required, s.saved, s.saveFailed, s.noRevisions, s.revisionsFailed, s.revisionFailed, s.notFilled, s.validation.required, s.validation.tooLong]) {
+            expect(value).toMatch(/\.$/);
+        }
+        expect(s.validation.tooLong).toContain('{max}');
+    });
+
+    it('shows the blank field error from the editor before it calls the API', async () => {
+        const { fetchMock, user } = await openEditor();
+        await user.clear(screen.getByLabelText('Title'));
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(screen.getByLabelText('Title')).toHaveAccessibleDescription('Fill this in.'));
+        expect(calls(fetchMock).some(c => c.method === 'PUT')).toBe(false);
     });
 });
 
@@ -567,14 +934,22 @@ describe('admin page', () => {
         }
     });
 
-    it('renders the panel in the Treeclicker frame', async () => {
+    it('renders the panel in the Treeclicker frame with the signed out line', async () => {
         const { default: Page } = await load(API);
         mockApi({});
         render(<Page />);
 
         expect(screen.getByRole('main')).toHaveAttribute('lang', 'en');
         expect(screen.getByRole('heading', { level: 1, name: 'Treeclicker legal pages' })).toBeInTheDocument();
+        expect(screen.getByText('Sign in with an admin account to edit the terms and the privacy policy.')).toBeInTheDocument();
         expect(screen.getByLabelText('Email address')).toBeInTheDocument();
+    });
+
+    it('shows the signed in line once signed in', async () => {
+        await openEditor();
+
+        expect(screen.getByText('Edit the terms and the privacy policy that players see in the game and on the website.')).toBeInTheDocument();
+        expect(screen.queryByText('Sign in with an admin account to edit the terms and the privacy policy.')).not.toBeInTheDocument();
     });
 
     it('shows the unavailable state and makes no request when the API address is empty', async () => {
@@ -582,7 +957,8 @@ describe('admin page', () => {
         const fetchMock = mockApi({});
         render(<Page />);
 
-        expect(screen.getByText(/is not available right now/)).toBeInTheDocument();
+        expect(screen.getByText('The admin page is not available. This build has no API address.')).toBeInTheDocument();
+        expect(screen.queryByText(/The text is not available/)).not.toBeInTheDocument();
         expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument();
         expect(fetchMock).not.toHaveBeenCalled();
     });

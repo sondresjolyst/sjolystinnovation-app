@@ -1,7 +1,15 @@
 export type AdminDoc = 'terms' | 'privacy';
 
+/** What can go wrong with a call after sign-in. */
+export type CallFailure =
+    | { kind: 'too-many'; waitSeconds: number | null }
+    | { kind: 'offline' }
+    | { kind: 'not-admin' }
+    | { kind: 'signed-out' }
+    | { kind: 'failed' };
+
 export type SignInOutcome =
-    | { kind: 'signed-in'; token: string }
+    | { kind: 'signed-in'; token: string; refreshToken: string }
     | { kind: 'wrong-credentials' }
     | { kind: 'too-many'; waitSeconds: number | null }
     | { kind: 'locked'; waitSeconds: number | null }
@@ -9,13 +17,8 @@ export type SignInOutcome =
     | { kind: 'not-admin' }
     | { kind: 'failed' };
 
-export type AcceptanceOutcome =
-    | { kind: 'asked'; effectiveFrom: string; matches: boolean | null }
-    | { kind: 'too-many'; waitSeconds: number | null }
-    | { kind: 'offline' }
-    | { kind: 'not-admin' }
-    | { kind: 'signed-out' }
-    | { kind: 'failed' };
+export type SavedAtOutcome = { kind: 'read'; savedAt: string } | CallFailure;
+export type AcceptanceOutcome = { kind: 'asked' } | CallFailure;
 
 export type LegalPage = { key: string; locale: string; title: string; bodyMarkdown: string; updatedAt: string; version: string };
 export type RevisionSummary = { id: number; savedAt: string; title: string };
@@ -49,9 +52,26 @@ function waitSeconds(response: Response): number | null {
 
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
-/** Signs in and checks the admin route. The token is handed back only when that route answers 200. */
+/**
+ * Ends the sign-in on the server. Best effort: it never throws, never shows anything and nothing
+ * waits for it.
+ */
+export function logout(apiUrl: string, refreshToken: string): void {
+    if (!refreshToken) return;
+    void call(`${apiUrl}/api/auth/logout`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+    }).catch(() => {});
+}
+
+/**
+ * Signs in and checks the admin route. The tokens are handed back only when that route answers 200.
+ * When the check fails, the new sign-in is ended on the server again.
+ */
 export async function signIn(apiUrl: string, email: string, password: string): Promise<SignInOutcome> {
     let token: string;
+    let refreshToken = '';
     try {
         const login = await call(`${apiUrl}/api/auth/login`, {
             method: 'POST',
@@ -68,18 +88,26 @@ export async function signIn(apiUrl: string, email: string, password: string): P
             return { kind: 'failed' };
         }
 
-        const received = ((await bodyOf(login)) as { token?: unknown } | null)?.token;
-        if (typeof received !== 'string' || received === '') return { kind: 'failed' };
-        token = received;
-
-        const check = await call(`${apiUrl}${LEGAL}`, { method: 'GET', headers: bearer(token) });
-        if (check.ok) return { kind: 'signed-in', token };
-        if (check.status === 403) return { kind: 'not-admin' };
-        if (check.status === 429) return { kind: 'too-many', waitSeconds: waitSeconds(check) };
-        return { kind: 'failed' };
+        const answer = (await bodyOf(login)) as { token?: unknown; refreshToken?: unknown } | null;
+        if (typeof answer?.token !== 'string' || answer.token === '') return { kind: 'failed' };
+        token = answer.token;
+        if (typeof answer.refreshToken === 'string') refreshToken = answer.refreshToken;
     } catch {
         return { kind: 'offline' };
     }
+
+    let outcome: SignInOutcome;
+    try {
+        const check = await call(`${apiUrl}${LEGAL}`, { method: 'GET', headers: bearer(token) });
+        if (check.ok) return { kind: 'signed-in', token, refreshToken };
+        if (check.status === 403) outcome = { kind: 'not-admin' };
+        else if (check.status === 429) outcome = { kind: 'too-many', waitSeconds: waitSeconds(check) };
+        else outcome = { kind: 'failed' };
+    } catch {
+        outcome = { kind: 'offline' };
+    }
+    logout(apiUrl, refreshToken);
+    return outcome;
 }
 
 /** The error the editor shows under a field or in a toast. The thrown text is plain English, never the server's own text. */
@@ -118,28 +146,43 @@ export function waitText(seconds: number | null): string {
     return `Wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} and try again.`;
 }
 
+const SIGN_IN_ENDED = 'Your sign-in ended. Sign in again.';
+const NOT_REACHED = 'We could not reach the server. Check your connection and try again.';
+const NOT_KNOWN_SAVED = 'We do not know if the page was saved. Reload the page and check.';
+const WENT_WRONG = 'Something went wrong. Try again.';
+
 /**
- * The calls of the legal pages editor, straight from the browser to the game API. A 401 calls
- * `onSignedOut` before the call throws, so the page can drop the token.
+ * The calls of the legal pages editor, straight from the browser to the game API. The token is read
+ * from `getToken` at call time. A 401 calls `onSignedOut` with the token that was used, before the
+ * call throws, so the page can drop that token and keep everything else. `onLoaded` is called when
+ * the pages have been listed.
  */
-export function createLegalService(apiUrl: string, token: string, onSignedOut: () => void) {
-    async function run(path: string, init: RequestInit = {}): Promise<unknown> {
+export function createLegalService(apiUrl: string, getToken: () => string | null, onSignedOut: (usedToken: string) => void, onLoaded: () => void = () => {}) {
+    async function run(path: string, init: RequestInit = {}, lost = NOT_REACHED): Promise<unknown> {
+        const token = getToken();
+        if (token === null) throw new AdminCallError(SIGN_IN_ENDED);
         let response: Response;
         try {
             response = await call(`${apiUrl}${path}`, { ...init, headers: { ...bearer(token), ...(init.headers as Record<string, string> | undefined) } });
         } catch {
-            throw new AdminCallError('We could not reach the server. Check your connection and try again.');
+            throw new AdminCallError(lost);
         }
-        if (response.ok) return response.json();
+        if (response.ok) {
+            try {
+                return await response.json();
+            } catch {
+                throw new AdminCallError(WENT_WRONG);
+            }
+        }
 
         if (response.status === 401) {
-            onSignedOut();
-            throw new AdminCallError('Your sign-in ended. Sign in again.');
+            onSignedOut(token);
+            throw new AdminCallError(SIGN_IN_ENDED);
         }
         if (response.status === 403) throw new AdminCallError('This account is not an admin.');
         if (response.status === 429) throw new AdminCallError(`Too many requests. ${waitText(waitSeconds(response))}`);
 
-        const failure = new AdminCallError('Something went wrong. Try again.');
+        const failure = new AdminCallError(WENT_WRONG);
         if (response.status === 400) failure.fieldErrorDetails = fieldErrorDetails(await bodyOf(response));
         throw failure;
     }
@@ -148,46 +191,62 @@ export function createLegalService(apiUrl: string, token: string, onSignedOut: (
 
     return {
         keys: ['terms', 'privacy'] as const,
-        listAll: () => run(LEGAL) as Promise<LegalPage[]>,
+        listAll: async () => {
+            const pages = (await run(LEGAL)) as LegalPage[];
+            onLoaded();
+            return pages;
+        },
         save: (page: { key: string; locale: string; title: string; bodyMarkdown: string }) =>
-            run(base(page.key, page.locale), {
-                method: 'PUT',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ title: page.title, bodyMarkdown: page.bodyMarkdown }),
-            }),
+            run(
+                base(page.key, page.locale),
+                {
+                    method: 'PUT',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ title: page.title, bodyMarkdown: page.bodyMarkdown }),
+                },
+                NOT_KNOWN_SAVED,
+            ),
         listRevisions: (key: string, locale: string) => run(`${base(key, locale)}/revisions`) as Promise<RevisionSummary[]>,
         getRevision: (key: string, locale: string, id: number) => run(`${base(key, locale)}/revisions/${encodeURIComponent(String(id))}`) as Promise<Revision>,
     };
 }
 
-/**
- * Asks every player to accept the page again, then reads the stored page to see whether the version
- * in the answer is the stored one. `matches` is null when that read did not work.
- */
-export async function requireAcceptance(apiUrl: string, token: string, key: AdminDoc): Promise<AcceptanceOutcome> {
-    let answer: { version?: unknown; effectiveFrom?: unknown };
+function failureOf(response: Response): CallFailure {
+    if (response.status === 401) return { kind: 'signed-out' };
+    if (response.status === 403) return { kind: 'not-admin' };
+    if (response.status === 429) return { kind: 'too-many', waitSeconds: waitSeconds(response) };
+    return { kind: 'failed' };
+}
+
+/** Reads when the stored English page was last saved, for the confirm step. */
+export async function readSavedAt(apiUrl: string, token: string, key: AdminDoc): Promise<SavedAtOutcome> {
     try {
-        const response = await call(`${apiUrl}/api/admin/legal/${key}/require-acceptance`, { method: 'POST', headers: bearer(token) });
-        if (response.status === 401) return { kind: 'signed-out' };
-        if (response.status === 403) return { kind: 'not-admin' };
-        if (response.status === 429) return { kind: 'too-many', waitSeconds: waitSeconds(response) };
-        if (!response.ok) return { kind: 'failed' };
-        answer = ((await bodyOf(response)) as typeof answer | null) ?? {};
+        const response = await call(`${apiUrl}${LEGAL}`, { method: 'GET', headers: bearer(token) });
+        if (!response.ok) return failureOf(response);
+        const list = await bodyOf(response);
+        const page = Array.isArray(list) ? (list as LegalPage[]).find(p => p?.key === key && p.locale === 'en') : undefined;
+        return typeof page?.updatedAt === 'string' && parseTimestamp(page.updatedAt) ? { kind: 'read', savedAt: page.updatedAt } : { kind: 'failed' };
     } catch {
         return { kind: 'offline' };
     }
-    if (typeof answer.effectiveFrom !== 'string') return { kind: 'failed' };
+}
 
-    let matches: boolean | null = null;
+/** Asks every player to accept the page again. */
+export async function requireAcceptance(apiUrl: string, token: string, key: AdminDoc): Promise<AcceptanceOutcome> {
     try {
-        const read = await call(`${apiUrl}${LEGAL}`, { method: 'GET', headers: bearer(token) });
-        if (read.status === 401) return { kind: 'signed-out' };
-        if (read.ok) {
-            const stored = ((await bodyOf(read)) as LegalPage[] | null)?.find(page => page.key === key && page.locale === 'en');
-            if (stored) matches = String(stored.version) === String(answer.version);
-        }
+        const response = await call(`${apiUrl}/api/admin/legal/${key}/require-acceptance`, { method: 'POST', headers: bearer(token) });
+        return response.ok ? { kind: 'asked' } : failureOf(response);
     } catch {
-        matches = null;
+        return { kind: 'offline' };
     }
-    return { kind: 'asked', effectiveFrom: answer.effectiveFrom, matches };
+}
+
+/**
+ * Reads a time from the API, such as `2026-10-19T12:34:56.123456Z`. Fractions beyond milliseconds
+ * are cut, and a time with no zone is read as UTC. Gives null for anything that is not a time.
+ */
+export function parseTimestamp(value: string): Date | null {
+    const trimmed = value.replace(/(\.\d{3})\d+/, '$1');
+    const date = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(trimmed) ? trimmed : `${trimmed}Z`);
+    return Number.isNaN(date.getTime()) ? null : date;
 }

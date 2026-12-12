@@ -18,7 +18,7 @@ export default function AdminPage() {
     if (apiUrl === '') {
         return (
             <Shell>
-                <Unavailable title={TITLE} />
+                <Unavailable title={TITLE} kind="admin" />
             </Shell>
         );
     }
@@ -27,7 +27,6 @@ export default function AdminPage() {
         <Shell>
             <div className="max-w-3xl">
                 <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{TITLE}</h1>
-                <p className="mt-3 text-sm text-muted">Sign in with an admin account to edit the terms and the privacy policy.</p>
                 <AdminPanel apiUrl={apiUrl} />
             </div>
         </Shell>
