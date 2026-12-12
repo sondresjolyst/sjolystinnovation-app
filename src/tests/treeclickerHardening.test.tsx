@@ -37,6 +37,14 @@ describe('apiBaseUrl', () => {
         ['http://localhost.evil.test', ''],
         ['https://user:pass@api.example.com', ''],
         ['not a url', ''],
+        ['https://api.example.com/v1', ''],
+        ['https://api.example.com/v1/', ''],
+        ['https://api.example.com//', ''],
+        ['https://api.example.com?x=1', ''],
+        ['https://api.example.com/?', ''],
+        ['https://api.example.com/#top', ''],
+        ['https://api.example.com#', ''],
+        ['http://localhost:4100/api', ''],
     ];
 
     it.each(cases)('reads %j as %j', (value, expected) => {
