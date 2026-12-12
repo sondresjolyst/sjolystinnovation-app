@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LegalPagesEditor } from '@sjolystinnovation/app-kit/admin';
 import AcceptAgain from '@/components/treeclicker/AcceptAgain';
+import { userIdFromToken } from '@/lib/deleteAccount';
 import { createLegalService, logout, signIn, type SignInOutcome, waitText } from '@/lib/treeclickerAdmin';
 import { ADMIN_EDITOR_STRINGS } from '@/lib/treeclickerAdminStrings';
 
@@ -16,7 +17,7 @@ type Notice = SignInOutcome | { kind: 'ended' };
 function Result({ notice }: { notice: Notice }) {
     switch (notice.kind) {
         case 'ended':
-            return <>Your sign-in ended. Sign in again. Your changes are still here.</>;
+            return <>Your sign-in ended. Sign in again with the same account to keep your changes.</>;
         case 'wrong-credentials':
             return <>The email address or the password is wrong. Check both and try again.</>;
         case 'too-many':
@@ -41,9 +42,9 @@ type Session = { token: string; refreshToken: string };
 type FocusTarget = 'line' | 'heading';
 
 /**
- * The sign-in and, once signed in, the editor. The editor stays on the page for as long as the
- * page lives, so a sign-in that ends or a sign out never costs the admin the text typed so far.
- * While signed out it is covered and inert. A new sign-in goes on with the same editor.
+ * The sign-in and, once signed in, the editor. When a sign-in ends by itself, the editor stays on the
+ * page, covered and inert, so the text typed so far is not lost. A new sign-in of the same account
+ * goes on with that editor. Another account gets a fresh editor. Sign out removes the editor.
  */
 export default function AdminPanel({ apiUrl }: { apiUrl: string }) {
     const [email, setEmail] = useState('');
@@ -64,6 +65,8 @@ export default function AdminPanel({ apiUrl }: { apiUrl: string }) {
     const signedLineRef = useRef<HTMLParagraphElement>(null);
     const focusNext = useRef<FocusTarget | null>(null);
     const loaded = useRef(false);
+    // The account of a sign-in that ended by itself, while its editor is kept.
+    const keptFor = useRef<string | null>(null);
     const sending = useRef(false);
 
     // The button stays off until the page is hydrated, so the form can never be sent as a plain page request.
@@ -88,6 +91,7 @@ export default function AdminPanel({ apiUrl }: { apiUrl: string }) {
     // A 401 ends the sign-in. It counts only for the token that got it, so a late answer for an old token changes nothing.
     const endSignIn = useCallback((usedToken: string) => {
         if (sessionRef.current?.token !== usedToken) return;
+        keptFor.current = userIdFromToken(usedToken);
         sessionRef.current = null;
         setSignedIn(false);
         setAcceptKey(key => key + 1);
@@ -99,9 +103,14 @@ export default function AdminPanel({ apiUrl }: { apiUrl: string }) {
         sessionRef.current = null;
         if (ended) logout(apiUrl, ended.refreshToken);
         focusNext.current = 'heading';
+        // Sign out removes the editor, so no draft or saved text stays on the page.
+        keptFor.current = null;
+        loaded.current = false;
         setNotice(null);
         setSignedIn(false);
+        setEverSignedIn(false);
         setAcceptKey(key => key + 1);
+        setEditorKey(key => key + 1);
     }, [apiUrl]);
 
     const markLoaded = useCallback(() => {
@@ -126,8 +135,10 @@ export default function AdminPanel({ apiUrl }: { apiUrl: string }) {
         setBusy(false);
         if (result.kind === 'signed-in') {
             sessionRef.current = { token: result.token, refreshToken: result.refreshToken };
-            // An editor that never loaded has nothing to keep, so it starts again with the new sign-in.
-            if (!loaded.current) setEditorKey(key => key + 1);
+            // The kept editor goes on only for the same account. Any other account starts fresh.
+            const account = userIdFromToken(result.token);
+            if (!loaded.current || keptFor.current === null || account !== keptFor.current) setEditorKey(key => key + 1);
+            keptFor.current = null;
             focusNext.current = 'line';
             setEmail('');
             setEverSignedIn(true);

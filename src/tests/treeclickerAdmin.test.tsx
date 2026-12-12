@@ -11,7 +11,15 @@ import { createLegalService, parseTimestamp, signIn } from '@/lib/treeclickerAdm
 import { ADMIN_EDITOR_STRINGS } from '@/lib/treeclickerAdminStrings';
 
 const API = 'https://api.example.test';
-const TOKEN = 'header.payload.signature';
+const ACCOUNT_A = '7b0f3c52-1111-4222-8333-944455556666';
+const ACCOUNT_B = '9c1d4e63-2222-4333-8444-a55566667777';
+function jwt(sub: string, tag = 'one') {
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    return `${part({ alg: 'HS256' })}.${part({ sub, tag })}.signature`;
+}
+const TOKEN = jwt(ACCOUNT_A);
+const TOKEN_A2 = jwt(ACCOUNT_A, 'two');
+const TOKEN_B = jwt(ACCOUNT_B);
 const REFRESH = 'refresh-1';
 const EMAIL = 'admin@example.test';
 const PASSWORD = 'Secret123';
@@ -108,7 +116,7 @@ async function signInAgain(user: ReturnType<typeof userEvent.setup>) {
     await user.click(signInButton());
 }
 
-const ENDED = 'Your sign-in ended. Sign in again. Your changes are still here.';
+const ENDED = 'Your sign-in ended. Sign in again with the same account to keep your changes.';
 const formatted = (iso: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'long' }).format(new Date(iso.replace(/(\.\d{3})\d+/, '$1')));
 
 afterEach(() => {
@@ -500,20 +508,29 @@ describe('editor', () => {
     });
 });
 
-describe('a sign-in that ends keeps the editor', () => {
+describe('a sign-in that ends by itself keeps the editor', () => {
     const putRoute = 'PUT /api/content/legal/terms/en';
+    const logoutBodies = (fetchMock: ReturnType<typeof mockApi>) =>
+        calls(fetchMock)
+            .filter(c => c.url.endsWith('/api/auth/logout'))
+            .map(c => JSON.parse(String(c.body)).refreshToken);
 
-    it('keeps the typed text, asks for a new sign-in and sends the text with the new token on the next save', async () => {
+    /** Types a draft, saves it and gets 401, so the sign-in ends with the draft still on the page. */
+    async function endWithDraft(extra: Routes) {
+        const opened = await openEditor({ [putRoute]: [json({}, 401)], ...extra });
+        await opened.user.clear(screen.getByLabelText('Title'));
+        await opened.user.type(screen.getByLabelText('Title'), 'Draft title');
+        await opened.user.click(screen.getByRole('button', { name: 'Save' }));
+        expect(await screen.findByText(ENDED)).toBeInTheDocument();
+        return opened;
+    }
+
+    it('keeps the typed text, covers the editor, and goes on with it for the same account and the new token', async () => {
         const saved = { ...TERMS, title: 'Draft title' };
-        const { fetchMock, user } = await openEditor({
-            'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk('token-2', 'refresh-2')],
+        const { fetchMock, user } = await endWithDraft({
+            'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk(TOKEN_A2, 'refresh-2')],
             [putRoute]: [json({}, 401), json(saved)],
         });
-        await user.clear(screen.getByLabelText('Title'));
-        await user.type(screen.getByLabelText('Title'), 'Draft title');
-        await user.click(screen.getByRole('button', { name: 'Save' }));
-
-        expect(await screen.findByText(ENDED)).toBeInTheDocument();
         const title = screen.getByLabelText('Title');
         expect(title).toHaveValue('Draft title');
         expect(title.closest('[inert]')).not.toBeNull();
@@ -529,9 +546,58 @@ describe('a sign-in that ends keeps the editor', () => {
 
         await waitFor(() => expect(calls(fetchMock).filter(c => c.method === 'PUT')).toHaveLength(2));
         const second = calls(fetchMock).filter(c => c.method === 'PUT')[1]!;
-        expect(second.headers.get('authorization')).toBe('Bearer token-2');
+        expect(second.headers.get('authorization')).toBe(`Bearer ${TOKEN_A2}`);
         expect(JSON.parse(String(second.body)).title).toBe('Draft title');
         expect(localStorage.length + sessionStorage.length).toBe(0);
+    });
+
+    it('starts a fresh editor with no draft when another admin account signs in', async () => {
+        const { fetchMock, user } = await endWithDraft({
+            'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk(TOKEN_B, 'refresh-b')],
+        });
+        await signInAgain(user);
+
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue(TERMS.title));
+        expect(screen.getByLabelText('Title').closest('[inert]')).toBeNull();
+        expect(screen.queryByDisplayValue('Draft title')).not.toBeInTheDocument();
+        expect(calls(fetchMock).filter(c => c.url === `${API}/api/content/legal`).length).toBeGreaterThanOrEqual(3);
+    });
+
+    it('stays signed out and keeps the draft for the first admin when the new account is not an admin', async () => {
+        const { fetchMock, user } = await endWithDraft({
+            'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk(TOKEN_B, 'refresh-b')],
+            'GET /api/content/legal': [pages(), pages(), new Response(null, { status: 403 })],
+        });
+        await signInAgain(user);
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('This account is not an admin. You are not signed in.');
+        expect(screen.getByLabelText('Title')).toHaveValue('Draft title');
+        expect(screen.getByLabelText('Title').closest('[inert]')).not.toBeNull();
+        expect(logoutBodies(fetchMock)).toEqual(['refresh-b']);
+    });
+
+    it('still lets the first admin continue with the draft after a non-admin attempt', async () => {
+        const { user } = await endWithDraft({
+            'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk(TOKEN_B, 'refresh-b'), loginOk(TOKEN_A2, 'refresh-2')],
+            'GET /api/content/legal': [pages(), pages(), new Response(null, { status: 403 }), pages, pages],
+        });
+        await signInAgain(user);
+        await screen.findByRole('alert');
+        await user.clear(screen.getByLabelText('Email address'));
+        await signInAgain(user);
+
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument());
+        expect(screen.getByLabelText('Title')).toHaveValue('Draft title');
+    });
+
+    it('starts fresh when the account of the new sign-in cannot be read', async () => {
+        const { user } = await endWithDraft({
+            'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk('opaque-token', 'refresh-2')],
+        });
+        await signInAgain(user);
+
+        await waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue(TERMS.title));
     });
 
     it('covers the accept section as well while signed out', async () => {
@@ -544,7 +610,7 @@ describe('a sign-in that ends keeps the editor', () => {
         expect(accept.closest('[aria-hidden="true"]')).not.toBeNull();
     });
 
-    it('keeps the typed text after Sign out and shows the plain form with no notice', async () => {
+    it('removes the editor, the accept section and every draft on Sign out and shows the plain form', async () => {
         const { user } = await openEditor();
         await user.type(screen.getByLabelText('Title'), ' extra');
         await user.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -552,29 +618,24 @@ describe('a sign-in that ends keeps the editor', () => {
         expect(screen.getByLabelText('Email address')).toBeInTheDocument();
         expect(screen.queryByText(/Your sign-in ended/)).not.toBeInTheDocument();
         expect(password()).toHaveValue('');
-        expect(screen.getByLabelText('Title')).toHaveValue(`${TERMS.title} extra`);
-        expect(screen.getByLabelText('Title').closest('[inert]')).not.toBeNull();
+        expect(screen.queryByLabelText('Title', { selector: 'input' })).not.toBeInTheDocument();
+        expect(screen.queryByDisplayValue(`${TERMS.title} extra`)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ask players to accept the terms again', hidden: true })).not.toBeInTheDocument();
+        expect(document.body.innerHTML).not.toContain('The terms text.');
     });
 
-    it('stays signed out with the text in place when the new account is not an admin', async () => {
-        const { fetchMock, user } = await openEditor({
-            'POST /api/auth/login': [loginOk(), loginOk('token-2', 'refresh-2')],
-            'GET /api/content/legal': [pages(), pages(), new Response(null, { status: 403 })],
-        });
+    it('shows a fresh editor with the saved text after Sign out and a new sign-in, even for the same account', async () => {
+        const { user } = await openEditor({ 'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk(TOKEN_A2, 'refresh-2')] });
         await user.type(screen.getByLabelText('Title'), ' extra');
         await user.click(screen.getByRole('button', { name: 'Sign out' }));
         await signInAgain(user);
 
-        expect(await screen.findByRole('alert')).toHaveTextContent('This account is not an admin. You are not signed in.');
-        expect(screen.getByLabelText('Title')).toHaveValue(`${TERMS.title} extra`);
-        expect(screen.getByLabelText('Title').closest('[inert]')).not.toBeNull();
-        const logouts = calls(fetchMock).filter(c => c.url.endsWith('/api/auth/logout'));
-        expect(logouts.map(c => JSON.parse(String(c.body)).refreshToken)).toEqual([REFRESH, 'refresh-2']);
+        await waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue(TERMS.title));
     });
 
     it('loads the editor after a new sign-in when the first load got 401', async () => {
         mockApi({
-            'POST /api/auth/login': [loginOk(), loginOk('token-2', 'refresh-2')],
+            'POST /api/auth/login': [loginOk(), loginOk(TOKEN_A2, 'refresh-2')],
             'GET /api/content/legal': [pages(), json({}, 401), pages(), pages()],
             'GET /api/content/legal/terms/en/revisions': revisions,
         });
@@ -589,7 +650,7 @@ describe('a sign-in that ends keeps the editor', () => {
         let release: (value: Response) => void = () => {};
         const late = new Promise<Response>(resolve => (release = resolve));
         const { user } = await openEditor({
-            'POST /api/auth/login': [loginOk(), loginOk('token-2', 'refresh-2')],
+            'POST /api/auth/login': [loginOk(), loginOk(TOKEN_A2, 'refresh-2')],
             [putRoute]: () => late,
         });
         await user.click(screen.getByRole('button', { name: 'Save' }));
