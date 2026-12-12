@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.4.10...v1.5.0) (2026-12-12)
+
+
+### Features
+
+* **treeclicker:** add the privacy, terms and delete account pages ([#104](https://github.com/sondresjolyst/sjolystinnovation-app/issues/104)) ([fc616e3](https://github.com/sondresjolyst/sjolystinnovation-app/commit/fc616e367326e01465b3c9ea8aed99d2eaf7cf16))
+
 ## [1.4.10](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.4.9...v1.4.10) (2026-12-06)
 
 
