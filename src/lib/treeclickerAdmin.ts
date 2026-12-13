@@ -1,3 +1,5 @@
+import type { SiteSettings } from '@sjolystinnovation/app-kit/api';
+
 export type AdminDoc = 'terms' | 'privacy';
 
 /** What can go wrong with a call after sign-in. */
@@ -26,6 +28,7 @@ export type Revision = RevisionSummary & { key: string; locale: string; bodyMark
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const LEGAL = '/api/content/legal';
+const SETTINGS = '/api/settings';
 
 async function call(url: string, init: RequestInit): Promise<Response> {
     const controller = new AbortController();
@@ -149,16 +152,16 @@ export function waitText(seconds: number | null): string {
 const SIGN_IN_ENDED = 'Your sign-in ended. Sign in again.';
 const NOT_REACHED = 'We could not reach the server. Check your connection and try again.';
 const NOT_KNOWN_SAVED = 'We do not know if the page was saved. Reload the page and check.';
+const NOT_KNOWN_SAVED_SETTINGS = 'We do not know if the company details were saved. Reload the page and check.';
 const WENT_WRONG = 'Something went wrong. Try again.';
 
 /**
- * The calls of the legal pages editor, straight from the browser to the game API. The token is read
- * from `getToken` at call time. A 401 calls `onSignedOut` with the token that was used, before the
- * call throws, so the page can drop that token and keep everything else. `onLoaded` is called when
- * the pages have been listed.
+ * Makes the call runner of the admin services. The token is read from `getToken` at call time. A 401
+ * calls `onSignedOut` with the token that was used, before the call throws, so the page can drop that
+ * token and keep everything else.
  */
-export function createLegalService(apiUrl: string, getToken: () => string | null, onSignedOut: (usedToken: string) => void, onLoaded: () => void = () => {}) {
-    async function run(path: string, init: RequestInit = {}, lost = NOT_REACHED): Promise<unknown> {
+function createRunner(apiUrl: string, getToken: () => string | null, onSignedOut: (usedToken: string) => void) {
+    return async function run(path: string, init: RequestInit = {}, lost = NOT_REACHED): Promise<unknown> {
         const token = getToken();
         if (token === null) throw new AdminCallError(SIGN_IN_ENDED);
         let response: Response;
@@ -185,7 +188,36 @@ export function createLegalService(apiUrl: string, getToken: () => string | null
         const failure = new AdminCallError(WENT_WRONG);
         if (response.status === 400) failure.fieldErrorDetails = fieldErrorDetails(await bodyOf(response));
         throw failure;
-    }
+    };
+}
+
+/**
+ * The calls of the company settings form, straight from the browser to the game API. They read and
+ * write the settings at `/api/settings`, which only an admin may use.
+ */
+export function createSettingsService(apiUrl: string, getToken: () => string | null, onSignedOut: (usedToken: string) => void) {
+    const run = createRunner(apiUrl, getToken, onSignedOut);
+    return {
+        get: () => run(SETTINGS) as Promise<SiteSettings>,
+        update: (settings: SiteSettings) =>
+            run(
+                SETTINGS,
+                {
+                    method: 'PUT',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify(settings),
+                },
+                NOT_KNOWN_SAVED_SETTINGS,
+            ) as Promise<SiteSettings>,
+    };
+}
+
+/**
+ * The calls of the legal pages editor, straight from the browser to the game API. `onLoaded` is
+ * called when the pages have been listed.
+ */
+export function createLegalService(apiUrl: string, getToken: () => string | null, onSignedOut: (usedToken: string) => void, onLoaded: () => void = () => {}) {
+    const run = createRunner(apiUrl, getToken, onSignedOut);
 
     const base = (key: string, locale: string) => `${LEGAL}/${encodeURIComponent(key)}/${encodeURIComponent(locale)}`;
 
