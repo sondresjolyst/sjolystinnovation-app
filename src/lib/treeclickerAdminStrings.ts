@@ -41,6 +41,8 @@ export const ADMIN_COMPANY_STRINGS: CompanySettingsFormStrings = {
     addressLocality: 'Place',
     addressRegion: 'County',
     addressHint: 'The county is optional.',
+    addressCountry: 'Country',
+    addressCountryHint: 'The country is optional. It is printed last in the address.',
     publicEmail: 'Public email address',
     publicPhone: 'Public phone number',
     loading: 'Loading…',

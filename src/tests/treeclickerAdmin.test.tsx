@@ -52,6 +52,7 @@ const SETTINGS = {
     postalCode: '',
     addressLocality: '',
     addressRegion: '',
+    addressCountry: '',
     publicEmail: '',
     publicPhone: '',
 };
@@ -979,13 +980,14 @@ describe('company details', () => {
     });
 
     it('saves every field with PUT and the token', async () => {
-        const saved = { ...SETTINGS, orgNumber: '923 609 016', streetAddress: 'Storgata 1', postalCode: '0155', addressLocality: 'Oslo', publicEmail: 'post@example.test' };
+        const saved = { ...SETTINGS, orgNumber: '923 609 016', streetAddress: 'Storgata 1', postalCode: '0155', addressLocality: 'Oslo', addressCountry: 'Norway', publicEmail: 'post@example.test' };
         const { fetchMock, user } = await openEditor({ [putSettings]: [json(saved)] });
         await waitFor(() => expect(screen.getByLabelText(/^Company name/)).toHaveValue('Treeclicker'));
         await user.type(screen.getByLabelText(/^Organisation number/), '923 609 016');
         await user.type(screen.getByLabelText(/^Street address/), 'Storgata 1');
         await user.type(screen.getByLabelText(/^Postal code/), '0155');
         await user.type(screen.getByLabelText(/^Place/), 'Oslo');
+        await user.type(screen.getByLabelText(/^Country/), 'Norway');
         await user.type(screen.getByLabelText(/^Public email address/), 'post@example.test');
         await user.click(screen.getByRole('button', { name: 'Save company details' }));
 
@@ -994,6 +996,27 @@ describe('company details', () => {
         expect(put.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
         expect(put.headers.get('content-type')).toBe('application/json');
         expect(JSON.parse(String(put.body))).toEqual(saved);
+    });
+
+    it('shows the country from the API in the field', async () => {
+        await openEditor({ 'GET /api/settings': () => json({ ...SETTINGS, addressCountry: 'Norway' }) });
+
+        await waitFor(() => expect(screen.getByLabelText(/^Country/)).toHaveValue('Norway'));
+    });
+
+    it('shows an empty country and sends an empty string when the API answer has no country', async () => {
+        const withoutCountry: Partial<typeof SETTINGS> = { ...SETTINGS };
+        delete withoutCountry.addressCountry;
+        const { fetchMock, user } = await openEditor({ 'GET /api/settings': () => json(withoutCountry), [putSettings]: [json(SETTINGS)] });
+        await waitFor(() => expect(screen.getByLabelText(/^Company name/)).toHaveValue('Treeclicker'));
+        expect(screen.getByLabelText(/^Country/)).toHaveValue('');
+        await user.type(screen.getByLabelText(/^Street address/), 'Storgata 1');
+        await user.type(screen.getByLabelText(/^Public email address/), 'post@example.test');
+        await user.click(screen.getByRole('button', { name: 'Save company details' }));
+
+        await waitFor(() => expect(calls(fetchMock).some(c => c.method === 'PUT' && c.url === `${API}/api/settings`)).toBe(true));
+        const put = calls(fetchMock).find(c => c.method === 'PUT' && c.url === `${API}/api/settings`)!;
+        expect(JSON.parse(String(put.body)).addressCountry).toBe('');
     });
 
     it('keeps the typed details when the sign-in ends and goes on with them after a new sign-in', async () => {
