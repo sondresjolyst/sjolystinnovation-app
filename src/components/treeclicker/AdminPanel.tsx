@@ -261,7 +261,7 @@ export default function AdminPanel({ apiUrl }: { apiUrl: string }) {
                             Company details
                         </h2>
                         <p className="mt-2 mb-6 text-sm text-muted">
-                            The company name, organisation number, address and contact email address that the emails from Treeclicker show.
+                            The name of the game and the company name, organisation number, address and contact email address that the emails from Treeclicker show.
                         </p>
                         <CompanySettingsForm key={editorKey} service={settingsService} strings={ADMIN_COMPANY_STRINGS} />
                     </section>

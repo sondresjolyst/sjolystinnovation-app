@@ -972,7 +972,7 @@ describe('company details', () => {
 
         expect(await screen.findByRole('heading', { level: 2, name: 'Company details' })).toBeInTheDocument();
         await waitFor(() => expect(screen.getByLabelText(/^Contact enquiry recipient/)).toHaveValue('owner@example.test'));
-        expect(screen.getByLabelText(/^Company name/)).toHaveValue('Treeclicker');
+        expect(screen.getByLabelText(/^Name at the top of emails/)).toHaveValue('Treeclicker');
         const read = calls(fetchMock).find(c => c.url === `${API}/api/settings`)!;
         expect(read.method).toBe('GET');
         expect(read.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
@@ -981,7 +981,7 @@ describe('company details', () => {
     it('saves every field with PUT and the token', async () => {
         const saved = { ...SETTINGS, orgNumber: '923 609 016', streetAddress: 'Storgata 1', postalCode: '0155', addressLocality: 'Oslo', publicEmail: 'post@example.test' };
         const { fetchMock, user } = await openEditor({ [putSettings]: [json(saved)] });
-        await waitFor(() => expect(screen.getByLabelText(/^Company name/)).toHaveValue('Treeclicker'));
+        await waitFor(() => expect(screen.getByLabelText(/^Name at the top of emails/)).toHaveValue('Treeclicker'));
         await user.type(screen.getByLabelText(/^Organisation number/), '923 609 016');
         await user.type(screen.getByLabelText(/^Street address/), 'Storgata 1');
         await user.type(screen.getByLabelText(/^Postal code/), '0155');
@@ -1001,7 +1001,7 @@ describe('company details', () => {
             'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk(TOKEN_A2, 'refresh-2')],
             [putSettings]: [json({}, 401), json(SETTINGS)],
         });
-        await waitFor(() => expect(screen.getByLabelText(/^Company name/)).toHaveValue('Treeclicker'));
+        await waitFor(() => expect(screen.getByLabelText(/^Name at the top of emails/)).toHaveValue('Treeclicker'));
         await user.type(screen.getByLabelText(/^Street address/), 'Storgata 1');
         await user.type(screen.getByLabelText(/^Public email address/), 'post@example.test');
         await user.click(screen.getByRole('button', { name: 'Save company details' }));

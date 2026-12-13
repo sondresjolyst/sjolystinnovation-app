@@ -30,9 +30,9 @@ export const ADMIN_EDITOR_STRINGS: LegalPagesEditorStrings = {
 export const ADMIN_COMPANY_STRINGS: CompanySettingsFormStrings = {
     contactRecipient: 'Contact enquiry recipient',
     contactRecipientHint: 'Enquiries from the contact form are sent to this email address. It is never shown to players.',
-    companyName: 'Company name',
-    legalName: 'Legal name',
-    legalNameHint: 'This is the name the company is registered under. Leave it empty to use the company name.',
+    companyName: 'Name at the top of emails',
+    legalName: 'Company name',
+    legalNameHint: 'This is the name the company is registered under, such as Sjølyst Innovation AS. The first field holds the name of the game.',
     orgNumber: 'Organisation number',
     vatRegistered: 'The company is registered for VAT',
     vatHint: 'When this is on, the organisation number is shown with the suffix MVA.',
