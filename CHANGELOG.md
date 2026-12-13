@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.6.0](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.5.0...v1.6.0) (2026-12-13)
+
+
+### Features
+
+* **site:** add app-ads.txt ([#113](https://github.com/sondresjolyst/sjolystinnovation-app/issues/113)) ([5f8a163](https://github.com/sondresjolyst/sjolystinnovation-app/commit/5f8a163eaff840ad93e3f4d8f4c46159bdbc4f1e))
+* **treeclicker:** add company settings to the admin page ([#120](https://github.com/sondresjolyst/sjolystinnovation-app/issues/120)) ([0699309](https://github.com/sondresjolyst/sjolystinnovation-app/commit/0699309fd43788140b2c2deeeb0b674c69c22a41))
+* **treeclicker:** name the game Tree Clicker ([#122](https://github.com/sondresjolyst/sjolystinnovation-app/issues/122)) ([f32f73f](https://github.com/sondresjolyst/sjolystinnovation-app/commit/f32f73f66ccac58e8ad92fe8139e389c35d79694))
+
+
+### Dependencies
+
+* **docker:** update node from 26.14.0-slim to 26.15.0-slim ([7a9c8be](https://github.com/sondresjolyst/sjolystinnovation-app/commit/7a9c8be32e2b8d216ecbdb9e1d041402d99afe90))
+* **npm:** update @sjolystinnovation/app-kit from 1.8.0 to 1.11.0 ([daf9f3a](https://github.com/sondresjolyst/sjolystinnovation-app/commit/daf9f3a11c66943cfac15795cbb98e7d0f8c9b46))
+* **npm:** update next from 16.4.6 to 16.5.0 ([10e5d19](https://github.com/sondresjolyst/sjolystinnovation-app/commit/10e5d190ebfd644aac1b7d9a8ee8d9a615f8d34f))
+
 ## [1.5.0](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.4.10...v1.5.0) (2026-12-13)
 
 
