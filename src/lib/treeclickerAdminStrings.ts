@@ -1,4 +1,4 @@
-import type { LegalPagesEditorStrings } from '@sjolystinnovation/app-kit/admin';
+import type { CompanySettingsFormStrings, LegalPagesEditorStrings } from '@sjolystinnovation/app-kit/admin';
 
 /** The editor's text, in plain full sentences. Every key of the library's strings is set here. */
 export const ADMIN_EDITOR_STRINGS: LegalPagesEditorStrings = {
@@ -23,5 +23,39 @@ export const ADMIN_EDITOR_STRINGS: LegalPagesEditorStrings = {
     validation: {
         required: 'Fill this in.',
         tooLong: 'Use at most {max} characters.',
+    },
+};
+
+/** The company form's text, in plain full sentences. Every key of the library's strings is set here. */
+export const ADMIN_COMPANY_STRINGS: CompanySettingsFormStrings = {
+    contactRecipient: 'Contact enquiry recipient',
+    contactRecipientHint: 'Enquiries from the contact form are sent to this email address. It is never shown to players.',
+    companyName: 'Company name',
+    legalName: 'Legal name',
+    legalNameHint: 'This is the name the company is registered under. Leave it empty to use the company name.',
+    orgNumber: 'Organisation number',
+    vatRegistered: 'The company is registered for VAT',
+    vatHint: 'When this is on, the organisation number is shown with the suffix MVA.',
+    streetAddress: 'Street address',
+    postalCode: 'Postal code',
+    addressLocality: 'Place',
+    addressRegion: 'County',
+    addressHint: 'The county is optional.',
+    publicEmail: 'Public email address',
+    publicPhone: 'Public phone number',
+    loading: 'Loading…',
+    save: 'Save company details',
+    saving: 'Saving company details…',
+    loadFailed: 'We could not load the company details.',
+    saved: 'The company details are saved.',
+    saveFailed: 'We could not save the company details.',
+    validation: {
+        required: 'Fill this in.',
+        tooLong: 'Use at most {max} characters.',
+        invalidEmail: 'Enter a valid email address.',
+        orgNumberRequiredForVat: 'Fill in the organisation number when the company is registered for VAT.',
+        invalidOrgNumber: 'Enter a valid organisation number. It has nine digits and ends in a check digit.',
+        invalidPostalCode: 'A Norwegian postal code has four digits.',
+        placeRequired: 'Fill in the place that goes with the postal code.',
     },
 };

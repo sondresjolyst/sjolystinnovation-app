@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { defaultLegalPagesEditorStrings } from '@sjolystinnovation/app-kit/admin';
+import { defaultCompanySettingsFormStrings, defaultLegalPagesEditorStrings } from '@sjolystinnovation/app-kit/admin';
 import AdminPanel from '@/components/treeclicker/AdminPanel';
 import Footer from '@/components/Footer';
 import sitemap from '@/app/sitemap';
 import { TREECLICKER_ADMIN_PATH, TREECLICKER_PATHS } from '@/lib/treeclicker';
 import { createLegalService, parseTimestamp, signIn } from '@/lib/treeclickerAdmin';
-import { ADMIN_EDITOR_STRINGS } from '@/lib/treeclickerAdminStrings';
+import { ADMIN_COMPANY_STRINGS, ADMIN_EDITOR_STRINGS } from '@/lib/treeclickerAdminStrings';
 
 const API = 'https://api.example.test';
 const ACCOUNT_A = '7b0f3c52-1111-4222-8333-944455556666';
@@ -42,6 +42,20 @@ const REVISIONS = [
 ];
 const REVISION_8 = { id: 8, key: 'terms', locale: 'en', title: 'Older terms title', bodyMarkdown: 'Older body text.', savedAt: '2026-09-01T10:00:00.000001Z', savedBy: 'u1' };
 
+const SETTINGS = {
+    contactRecipientEmail: 'owner@example.test',
+    companyName: 'Treeclicker',
+    companyLegalName: '',
+    orgNumber: '',
+    vatRegistered: false,
+    streetAddress: '',
+    postalCode: '',
+    addressLocality: '',
+    addressRegion: '',
+    publicEmail: '',
+    publicPhone: '',
+};
+
 const loginOk = (token = TOKEN, refresh = REFRESH) => json({ token, refreshToken: refresh, emailVerified: true, pendingConsents: [] });
 const pages = () => json(PAGES);
 const revisions = () => json(REVISIONS);
@@ -70,6 +84,7 @@ function session(extra: Routes = {}) {
         'POST /api/auth/login': [loginOk()],
         'POST /api/auth/logout': noContent,
         'GET /api/content/legal': pages,
+        'GET /api/settings': () => json(SETTINGS),
         'GET /api/content/legal/terms/en/revisions': revisions,
         'GET /api/content/legal/privacy/en/revisions': () => json([]),
         ...extra,
@@ -946,6 +961,68 @@ describe('ask players to accept again', () => {
 
         expect(screen.queryByRole('button', { name: 'Ask players' })).not.toBeInTheDocument();
         expect(screen.queryByText(/Players will be asked/)).not.toBeInTheDocument();
+    });
+});
+
+describe('company details', () => {
+    const putSettings = 'PUT /api/settings';
+
+    it('loads the settings with the admin token and shows them in the form', async () => {
+        const { fetchMock } = await openEditor();
+
+        expect(await screen.findByRole('heading', { level: 2, name: 'Company details' })).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByLabelText(/^Contact enquiry recipient/)).toHaveValue('owner@example.test'));
+        expect(screen.getByLabelText(/^Company name/)).toHaveValue('Treeclicker');
+        const read = calls(fetchMock).find(c => c.url === `${API}/api/settings`)!;
+        expect(read.method).toBe('GET');
+        expect(read.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+    });
+
+    it('saves every field with PUT and the token', async () => {
+        const saved = { ...SETTINGS, orgNumber: '923 609 016', streetAddress: 'Storgata 1', postalCode: '0155', addressLocality: 'Oslo', publicEmail: 'post@example.test' };
+        const { fetchMock, user } = await openEditor({ [putSettings]: [json(saved)] });
+        await waitFor(() => expect(screen.getByLabelText(/^Company name/)).toHaveValue('Treeclicker'));
+        await user.type(screen.getByLabelText(/^Organisation number/), '923 609 016');
+        await user.type(screen.getByLabelText(/^Street address/), 'Storgata 1');
+        await user.type(screen.getByLabelText(/^Postal code/), '0155');
+        await user.type(screen.getByLabelText(/^Place/), 'Oslo');
+        await user.type(screen.getByLabelText(/^Public email address/), 'post@example.test');
+        await user.click(screen.getByRole('button', { name: 'Save company details' }));
+
+        await waitFor(() => expect(calls(fetchMock).some(c => c.method === 'PUT' && c.url === `${API}/api/settings`)).toBe(true));
+        const put = calls(fetchMock).find(c => c.method === 'PUT' && c.url === `${API}/api/settings`)!;
+        expect(put.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+        expect(put.headers.get('content-type')).toBe('application/json');
+        expect(JSON.parse(String(put.body))).toEqual(saved);
+    });
+
+    it('keeps the typed details when the sign-in ends and goes on with them after a new sign-in', async () => {
+        const { fetchMock, user } = await openEditor({
+            'POST /api/auth/login': [loginOk(TOKEN, REFRESH), loginOk(TOKEN_A2, 'refresh-2')],
+            [putSettings]: [json({}, 401), json(SETTINGS)],
+        });
+        await waitFor(() => expect(screen.getByLabelText(/^Company name/)).toHaveValue('Treeclicker'));
+        await user.type(screen.getByLabelText(/^Street address/), 'Storgata 1');
+        await user.type(screen.getByLabelText(/^Public email address/), 'post@example.test');
+        await user.click(screen.getByRole('button', { name: 'Save company details' }));
+        expect(await screen.findByText(ENDED)).toBeInTheDocument();
+        expect(screen.getByLabelText(/^Street address/)).toHaveValue('Storgata 1');
+        expect(screen.getByLabelText(/^Street address/).closest('[inert]')).not.toBeNull();
+
+        await signInAgain(user);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument());
+        expect(screen.getByLabelText(/^Street address/)).toHaveValue('Storgata 1');
+        await user.click(screen.getByRole('button', { name: 'Save company details' }));
+
+        await waitFor(() => expect(calls(fetchMock).filter(c => c.method === 'PUT' && c.url === `${API}/api/settings`)).toHaveLength(2));
+        const second = calls(fetchMock).filter(c => c.method === 'PUT' && c.url === `${API}/api/settings`)[1]!;
+        expect(second.headers.get('authorization')).toBe(`Bearer ${TOKEN_A2}`);
+        expect(JSON.parse(String(second.body)).streetAddress).toBe('Storgata 1');
+    });
+
+    it('passes every key of the form strings', () => {
+        expect(Object.keys(ADMIN_COMPANY_STRINGS).sort()).toEqual(Object.keys(defaultCompanySettingsFormStrings).sort());
+        expect(Object.keys(ADMIN_COMPANY_STRINGS.validation).sort()).toEqual(Object.keys(defaultCompanySettingsFormStrings.validation).sort());
     });
 });
 

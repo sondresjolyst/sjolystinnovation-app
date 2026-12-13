@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { LegalPagesEditor } from '@sjolystinnovation/app-kit/admin';
+import { CompanySettingsForm, LegalPagesEditor } from '@sjolystinnovation/app-kit/admin';
 import AcceptAgain from '@/components/treeclicker/AcceptAgain';
 import { userIdFromToken } from '@/lib/deleteAccount';
-import { createLegalService, logout, signIn, type SignInOutcome, waitText } from '@/lib/treeclickerAdmin';
-import { ADMIN_EDITOR_STRINGS } from '@/lib/treeclickerAdminStrings';
+import { createLegalService, createSettingsService, logout, signIn, type SignInOutcome, waitText } from '@/lib/treeclickerAdmin';
+import { ADMIN_COMPANY_STRINGS, ADMIN_EDITOR_STRINGS } from '@/lib/treeclickerAdminStrings';
 
 const FIELD_CLASS =
     'w-full rounded-xl border border-line bg-background px-4 py-3 text-sm transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50';
@@ -120,6 +120,9 @@ export default function AdminPanel({ apiUrl }: { apiUrl: string }) {
     // The service reads the token through getToken when a call is made, never while rendering.
     // eslint-disable-next-line react-hooks/refs
     const [service] = useState(() => createLegalService(apiUrl, getToken, endSignIn, markLoaded));
+
+    // eslint-disable-next-line react-hooks/refs
+    const [settingsService] = useState(() => createSettingsService(apiUrl, getToken, endSignIn));
 
     async function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -253,6 +256,15 @@ export default function AdminPanel({ apiUrl }: { apiUrl: string }) {
                         />
                     </div>
                     <AcceptAgain key={acceptKey} apiUrl={apiUrl} getToken={getToken} onEnded={endSignIn} />
+                    <section aria-labelledby="company-heading" className="mt-12 border-t border-line pt-8">
+                        <h2 id="company-heading" className="text-lg font-semibold tracking-tight">
+                            Company details
+                        </h2>
+                        <p className="mt-2 mb-6 text-sm text-muted">
+                            The company name, organisation number, address and contact email address that the emails from Treeclicker show.
+                        </p>
+                        <CompanySettingsForm key={editorKey} service={settingsService} strings={ADMIN_COMPANY_STRINGS} />
+                    </section>
                 </div>
             )}
         </>
