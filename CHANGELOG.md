@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.6.0...v1.7.0) (2026-12-13)
+
+
+### Features
+
+* **treeclicker:** add a country field to the company details ([#123](https://github.com/sondresjolyst/sjolystinnovation-app/issues/123)) ([b427c83](https://github.com/sondresjolyst/sjolystinnovation-app/commit/b427c8337539ef102be2321ff009ad86c22ff64b))
+
 ## [1.6.0](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.5.0...v1.6.0) (2026-12-13)
 
 
