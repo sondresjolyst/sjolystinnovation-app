@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.4.10...v1.5.0) (2026-12-13)
+
+
+### Features
+
+* **treeclicker:** add admin page for the legal pages ([#112](https://github.com/sondresjolyst/sjolystinnovation-app/issues/112)) ([c2324b4](https://github.com/sondresjolyst/sjolystinnovation-app/commit/c2324b4377e6f8fb4dd2dbd68e2f50b29545c2f2))
+* **treeclicker:** add the privacy, terms and delete account pages ([#104](https://github.com/sondresjolyst/sjolystinnovation-app/issues/104)) ([fc616e3](https://github.com/sondresjolyst/sjolystinnovation-app/commit/fc616e367326e01465b3c9ea8aed99d2eaf7cf16))
+
 ## [1.4.10](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.4.9...v1.4.10) (2026-12-06)
 
 
