@@ -124,14 +124,14 @@ describe('metadata', () => {
             const meta = await generateMetadata({ params: Promise.resolve({ doc }) });
             expect(meta.openGraph).toMatchObject({ type: 'website', siteName: 'Sjølyst Innovation', locale: 'en_US' });
             expect(meta.twitter).toMatchObject({ card: 'summary_large_image', title: meta.title, description: meta.description });
-            expect(String(meta.description)).toMatch(/Treeclicker/);
+            expect(String(meta.description)).toMatch(/Tree Clicker/);
         }
     });
 
     it('does the same on the delete account page', () => {
         expect(deleteMetadata.openGraph).toMatchObject({ type: 'website', siteName: 'Sjølyst Innovation' });
         expect(deleteMetadata.twitter).toMatchObject({
-            title: 'Delete your Treeclicker account',
+            title: 'Delete your Tree Clicker account',
             description: deleteMetadata.description,
         });
     });

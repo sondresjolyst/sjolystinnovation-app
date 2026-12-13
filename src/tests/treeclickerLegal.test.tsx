@@ -119,11 +119,11 @@ describe('the legal page route', () => {
 
     it('has English metadata and a canonical address', async () => {
         const privacy = await generateMetadata(params('privacy'));
-        expect(privacy.title).toBe('Privacy policy for Treeclicker');
-        expect(privacy.description).toMatch(/Treeclicker/);
+        expect(privacy.title).toBe('Privacy policy for Tree Clicker');
+        expect(privacy.description).toMatch(/Tree Clicker/);
         expect(privacy.alternates?.canonical).toBe('/treeclicker/privacy');
         const terms = await generateMetadata(params('terms'));
-        expect(terms.title).toBe('Terms for Treeclicker');
+        expect(terms.title).toBe('Terms for Tree Clicker');
         expect(terms.alternates?.canonical).toBe('/treeclicker/terms');
     });
 

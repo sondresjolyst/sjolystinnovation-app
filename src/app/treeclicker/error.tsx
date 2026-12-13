@@ -10,7 +10,7 @@ export default function TreeclickerError() {
 
     return (
         <Shell>
-            {onDeletePage ? <Unavailable title="Delete your Treeclicker account" kind="delete" /> : <Unavailable />}
+            {onDeletePage ? <Unavailable title="Delete your Tree Clicker account" kind="delete" /> : <Unavailable />}
         </Shell>
     );
 }
