@@ -66,8 +66,8 @@ export default function Footer() {
                     </div>
 
                     {treeclicker && (
-                        <nav aria-label="Treeclicker" lang="en">
-                            <p className={HEADING_CLASS}>Treeclicker</p>
+                        <nav aria-label="Tree Clicker" lang="en">
+                            <p className={HEADING_CLASS}>Tree Clicker</p>
                             <ul role="list" className="mt-4 grid gap-2.5 text-sm">
                                 <li>
                                     <a href={TREECLICKER_PATHS.privacy} className={LINK_CLASS}>

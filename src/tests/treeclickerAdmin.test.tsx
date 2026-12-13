@@ -33,11 +33,11 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 
 // Times and versions as the API writes them, with six fraction digits.
 const STAMP = '2026-10-19T12:34:56.123456Z';
-const TERMS = { key: 'terms', locale: 'en', title: 'Terms for Treeclicker', bodyMarkdown: 'The terms text.', updatedAt: STAMP, version: STAMP };
-const PRIVACY = { key: 'privacy', locale: 'en', title: 'Privacy policy for Treeclicker', bodyMarkdown: 'The privacy text.', updatedAt: '2026-10-20T08:00:00.654321Z', version: '2026-10-20T08:00:00.654321Z' };
+const TERMS = { key: 'terms', locale: 'en', title: 'Terms for Tree Clicker', bodyMarkdown: 'The terms text.', updatedAt: STAMP, version: STAMP };
+const PRIVACY = { key: 'privacy', locale: 'en', title: 'Privacy policy for Tree Clicker', bodyMarkdown: 'The privacy text.', updatedAt: '2026-10-20T08:00:00.654321Z', version: '2026-10-20T08:00:00.654321Z' };
 const PAGES = [TERMS, PRIVACY];
 const REVISIONS = [
-    { id: 9, savedAt: STAMP, title: 'Terms for Treeclicker' },
+    { id: 9, savedAt: STAMP, title: 'Terms for Tree Clicker' },
     { id: 8, savedAt: '2026-09-01T10:00:00.000001Z', title: 'Older terms title' },
 ];
 const REVISION_8 = { id: 8, key: 'terms', locale: 'en', title: 'Older terms title', bodyMarkdown: 'Older body text.', savedAt: '2026-09-01T10:00:00.000001Z', savedBy: 'u1' };
@@ -1078,7 +1078,7 @@ describe('admin page', () => {
         render(<Page />);
 
         expect(screen.getByRole('main')).toHaveAttribute('lang', 'en');
-        expect(screen.getByRole('heading', { level: 1, name: 'Treeclicker legal pages' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Tree Clicker legal pages' })).toBeInTheDocument();
         expect(screen.getByText('Sign in with an admin account to edit the terms and the privacy policy.')).toBeInTheDocument();
         expect(screen.getByLabelText('Email address')).toBeInTheDocument();
     });

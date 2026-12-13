@@ -14,15 +14,15 @@ export const TREECLICKER_ADMIN_PATH = '/treeclicker/admin';
 
 export const LEGAL_DOCS: Record<LegalDocKey, { title: string; linkLabel: string; description: string; path: string }> = {
     privacy: {
-        title: 'Privacy policy for Treeclicker',
+        title: 'Privacy policy for Tree Clicker',
         linkLabel: 'Privacy policy',
-        description: 'How Treeclicker handles your data, from Sjølyst Innovation AS.',
+        description: 'How Tree Clicker handles your data, from Sjølyst Innovation AS.',
         path: TREECLICKER_PATHS.privacy,
     },
     terms: {
-        title: 'Terms for Treeclicker',
+        title: 'Terms for Tree Clicker',
         linkLabel: 'Terms',
-        description: 'The terms for the game Treeclicker, from Sjølyst Innovation AS.',
+        description: 'The terms for the game Tree Clicker, from Sjølyst Innovation AS.',
         path: TREECLICKER_PATHS.terms,
     },
 };

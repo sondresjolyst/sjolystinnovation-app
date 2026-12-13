@@ -12,11 +12,11 @@ afterEach(() => {
 });
 
 describe('footer links', () => {
-    it('lists the Treeclicker pages when the API address is set', () => {
+    it('lists the Tree Clicker pages when the API address is set', () => {
         vi.stubEnv('NEXT_PUBLIC_API_URL', API);
         render(<Footer />);
 
-        expect(screen.getByText('Treeclicker')).toBeInTheDocument();
+        expect(screen.getByText('Tree Clicker')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/treeclicker/privacy');
         expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/treeclicker/terms');
         expect(screen.getByRole('link', { name: 'Delete account' })).toHaveAttribute('href', '/treeclicker/delete-account');
@@ -26,7 +26,7 @@ describe('footer links', () => {
         vi.stubEnv('NEXT_PUBLIC_API_URL', '');
         render(<Footer />);
 
-        expect(screen.queryByText('Treeclicker')).toBeNull();
+        expect(screen.queryByText('Tree Clicker')).toBeNull();
         expect(screen.queryByRole('link', { name: 'Delete account' })).toBeNull();
     });
 });
@@ -53,8 +53,8 @@ describe('delete account page', () => {
         render(<DeletePage />);
 
         expect(screen.getByRole('main')).toHaveAttribute('lang', 'en');
-        expect(screen.getByRole('heading', { level: 1, name: 'Delete your Treeclicker account' })).toBeInTheDocument();
-        expect(screen.getByText(`Treeclicker is a game by ${COMPANY.legalName}.`)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Delete your Tree Clicker account' })).toBeInTheDocument();
+        expect(screen.getByText(`Tree Clicker is a game by ${COMPANY.legalName}.`)).toBeInTheDocument();
         expect(screen.getByText(/This deletes your account and your cloud save at once/)).toBeInTheDocument();
         expect(screen.getByText(/The game save on your phone stays on your phone/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', '/treeclicker/privacy');
@@ -62,7 +62,7 @@ describe('delete account page', () => {
     });
 
     it('has English metadata and a canonical address', () => {
-        expect(metadata.title).toBe('Delete your Treeclicker account');
+        expect(metadata.title).toBe('Delete your Tree Clicker account');
         expect(metadata.alternates?.canonical).toBe('/treeclicker/delete-account');
     });
 });

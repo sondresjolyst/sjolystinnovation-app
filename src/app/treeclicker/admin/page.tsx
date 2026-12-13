@@ -4,8 +4,8 @@ import Shell from '@/components/treeclicker/Shell';
 import Unavailable from '@/components/treeclicker/Unavailable';
 import { apiBaseUrl, TREECLICKER_ADMIN_PATH, treeclickerMetadata } from '@/lib/treeclicker';
 
-const TITLE = 'Treeclicker legal pages';
-const DESCRIPTION = 'Edit the Treeclicker terms and privacy policy.';
+const TITLE = 'Tree Clicker legal pages';
+const DESCRIPTION = 'Edit the Tree Clicker terms and privacy policy.';
 
 // The page is for the admin only, so it is kept out of search whatever the API address is.
 export const metadata: Metadata = {

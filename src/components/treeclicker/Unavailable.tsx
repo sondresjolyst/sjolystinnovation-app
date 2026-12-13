@@ -1,6 +1,6 @@
 import { COMPANY } from '@/lib/company';
 
-export default function Unavailable({ title = 'Treeclicker', kind = 'text' }: { title?: string; kind?: 'text' | 'delete' | 'admin' }) {
+export default function Unavailable({ title = 'Tree Clicker', kind = 'text' }: { title?: string; kind?: 'text' | 'delete' | 'admin' }) {
     if (kind === 'admin') {
         return (
             <div className="max-w-2xl">
