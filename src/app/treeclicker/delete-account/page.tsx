@@ -19,11 +19,17 @@ export default function DeleteAccountPage() {
 
                 <p className="mt-8 text-pretty">
                     This deletes your account and your cloud save at once. You cannot undo it. The game save on your phone stays on your
-                    phone. Read the{' '}
+                    phone.
+                </p>
+
+                <p className="mt-4 text-pretty">
+                    We delete your email address, your display name and your password. We keep proof of the terms you accepted for 3 years.
+                    It holds no name, no email address and no password. A purchase record stays for up to 13 months after the purchase.
+                    Backup copies are replaced within 6 months. Read the{' '}
                     <Link href={TREECLICKER_PATHS.privacy} className="font-medium text-primary underline underline-offset-4">
                         privacy policy
                     </Link>{' '}
-                    for what we keep.
+                    for the details.
                 </p>
 
                 <DeleteAccountForm apiUrl={apiBaseUrl()} />

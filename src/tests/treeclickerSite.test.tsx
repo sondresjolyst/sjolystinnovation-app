@@ -57,6 +57,8 @@ describe('delete account page', () => {
         expect(screen.getByText(`Tree Clicker is a game by ${COMPANY.legalName}.`)).toBeInTheDocument();
         expect(screen.getByText(/This deletes your account and your cloud save at once/)).toBeInTheDocument();
         expect(screen.getByText(/The game save on your phone stays on your phone/)).toBeInTheDocument();
+        expect(screen.getByText(/We keep proof of the terms you accepted for 3 years/)).toBeInTheDocument();
+        expect(screen.getByText(/A purchase record stays for up to 13 months after the purchase/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', '/treeclicker/privacy');
         expect(screen.getByText(/forgot your password/i)).toHaveTextContent('select the profile picture at the top, then "Sign in", then "Forgot password"');
     });
