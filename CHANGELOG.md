@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.2](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.7.1...v1.7.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **treeclicker:** say which data the delete account page keeps and for how long ([#129](https://github.com/sondresjolyst/sjolystinnovation-app/issues/129)) ([23db80f](https://github.com/sondresjolyst/sjolystinnovation-app/commit/23db80fb275dd206bfb213181d5bfe8658ca232c))
+
 ## [1.7.1](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.7.0...v1.7.1) (2026-12-20)
 
 
