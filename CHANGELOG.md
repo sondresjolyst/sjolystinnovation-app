@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.1](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.7.0...v1.7.1) (2026-12-20)
+
+
+### Dependencies
+
+* **npm:** update geist from 1.9.2 to 1.10.0 ([1925c34](https://github.com/sondresjolyst/sjolystinnovation-app/commit/1925c3498276307ddf39e82d0efb3cc4371d8125))
+* **npm:** update next from 16.5.0 to 16.5.1 ([1925c34](https://github.com/sondresjolyst/sjolystinnovation-app/commit/1925c3498276307ddf39e82d0efb3cc4371d8125))
+
 ## [1.7.0](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.6.0...v1.7.0) (2026-12-13)
 
 
