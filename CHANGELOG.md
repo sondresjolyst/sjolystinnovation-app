@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.3](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.7.2...v1.7.3) (2026-12-27)
+
+
+### Dependencies
+
+* **docker:** update node from 26.15.0-slim to 26.15.1-slim ([5910e8c](https://github.com/sondresjolyst/sjolystinnovation-app/commit/5910e8cac8b3da6fe97c19dfb90445dbfbb7eea2))
+* **npm:** update @sjolystinnovation/app-kit from 1.13.0 to 1.15.0 ([d9faced](https://github.com/sondresjolyst/sjolystinnovation-app/commit/d9faced21364a722fb288f797fb191366808657a))
+* **npm:** update next from 16.5.1 to 16.5.3 ([dbb1c13](https://github.com/sondresjolyst/sjolystinnovation-app/commit/dbb1c130671637a020a0df0c6bd0656952bf1e96))
+
 ## [1.7.2](https://github.com/sondresjolyst/sjolystinnovation-app/compare/v1.7.1...v1.7.2) (2026-12-20)
 
 
