@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@heroicons/react": "2.2.0",
-    "@sjolystinnovation/app-kit": "1.13.0",
+    "@sjolystinnovation/app-kit": "1.15.0",
     "geist": "1.10.0",
     "next": "16.5.1",
     "react": "19.3.1",
